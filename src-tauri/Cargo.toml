@@ -21,7 +21,7 @@ tauri = { version = "2", features = [] }
 tauri-plugin-store = "2"
 tauri-plugin-updater = "2"
 serde = { version = "1", features = ["derive"] }
-reqwest = "0.12"
+reqwest = "0.13"
 # Already in the tree through Tauri; used directly to cancel running requests.
 tokio = { version = "1", features = ["sync", "macros"] }
 keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service"] }
