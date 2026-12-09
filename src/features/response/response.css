@@ -1,0 +1,66 @@
+.output-area {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.output-host .cm-editor {
+  background: var(--output-bg);
+}
+.output-host .cm-gutters {
+  background: var(--output-bg) !important;
+}
+.output-host .cm-content {
+  user-select: text;
+}
+.output-footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 6px 0 12px;
+  flex: none;
+  border-top: 1px solid var(--border);
+  background: var(--bg-subtle);
+  font-size: 11.5px;
+}
+.output-footer .spacer {
+  flex: 1;
+}
+.output-footer .icon-btn {
+  width: 22px;
+  height: 22px;
+}
+.output-path {
+  font-family: var(--mono);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  user-select: text;
+}
+.output-path.hint {
+  font-family: var(--sans);
+  color: var(--fg-muted);
+}
+.fold-label {
+  color: var(--fg-muted);
+  margin-right: 2px;
+}
+.fold-btn {
+  height: 20px;
+  min-width: 22px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 11px;
+  cursor: pointer;
+}
+.fold-btn:hover {
+  background: var(--accent-soft);
+}

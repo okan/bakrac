@@ -1,0 +1,33 @@
+.update-notice {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  /* Above the Settings menu, below the backdrop of a dialog. */
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 300px;
+  padding: 10px 12px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+  font-size: 12.5px;
+}
+.update-notice-detail {
+  color: var(--fg-muted);
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+.update-notice-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 2px;
+}
+.update-notice-notes {
+  margin-right: auto;
+  /* Lines the label up with the text above it. */
+  margin-left: -8px;
+}

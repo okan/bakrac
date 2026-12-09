@@ -1,0 +1,331 @@
+.conn-list {
+  width: 240px;
+  flex: none;
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-subtle);
+}
+.conn-list-items {
+  flex: 1;
+  overflow: auto;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.conn-item {
+  padding: 8px 10px;
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+button.conn-item {
+  cursor: pointer;
+}
+/* No tint on hover: it would be the selected row's own, and the two could not be told apart. */
+.conn-item.selected {
+  background: var(--accent-soft);
+}
+.conn-item-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.conn-item-name {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.conn-item .env-pill {
+  margin-left: 0;
+  flex: none;
+}
+.conn-item .url {
+  min-width: 0;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--fg-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.conn-in-use,
+.conn-unsaved {
+  margin-left: auto;
+  flex: none;
+  white-space: nowrap;
+}
+.conn-in-use {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--fg-muted);
+}
+.conn-in-use .dot {
+  width: 7px;
+  height: 7px;
+}
+.conn-unsaved {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--warn);
+}
+.conn-list-footer {
+  padding: 8px;
+  border-top: 1px solid var(--border);
+}
+.conn-new {
+  width: 100%;
+  justify-content: center;
+}
+
+.conn-form {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.conn-fields {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.conn-welcome {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.field-label {
+  font-size: 12px;
+  color: var(--fg-muted);
+  font-weight: 500;
+}
+.field-row {
+  display: flex;
+  gap: 12px;
+}
+.field-row .field {
+  flex: 1;
+  min-width: 0;
+}
+
+.segments {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg-subtle);
+}
+.segments .segment {
+  position: relative;
+  flex: 1;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 5px;
+  color: var(--fg-muted);
+  white-space: nowrap;
+}
+/* The radio covers its segment invisibly, so the whole segment takes clicks and keyboard focus. */
+.segment input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.segments .segment:has(input:checked) {
+  background: var(--bg-elevated);
+  color: var(--fg);
+  box-shadow: 0 0 0 1px var(--border);
+}
+.segments .segment.tone-test:has(input:checked) {
+  background: var(--test-tint);
+  color: var(--test-text);
+  box-shadow: 0 0 0 1px var(--test-line);
+}
+.segments .segment.tone-production:has(input:checked) {
+  background: var(--prod-tint);
+  color: var(--prod-text);
+  box-shadow: 0 0 0 1px var(--prod-line);
+}
+/* An outline, so that keyboard focus shows on top of a checked segment's own ring. */
+.segments .segment:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+}
+
+.password-field {
+  position: relative;
+}
+.password-field .input {
+  padding-right: 50px;
+}
+.password-toggle {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  bottom: 2px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--fg-muted);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.password-toggle:hover {
+  background: var(--accent-soft);
+  color: var(--fg);
+}
+.password-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.field-error {
+  font-size: 11.5px;
+  color: var(--danger);
+}
+.field-warning {
+  font-size: 11.5px;
+  color: var(--warn);
+}
+.conn-fields .input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+.conn-messages {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  /* Scrolled into view when a message appears; keeps the form's bottom padding below it. */
+  scroll-margin-bottom: 16px;
+}
+.conn-messages:empty {
+  display: none;
+}
+.save-error,
+.test-result {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-subtle);
+  font-size: 12px;
+  user-select: text;
+  /* Addresses and what a server sends back often have no spaces to break at. */
+  overflow-wrap: anywhere;
+}
+.save-error {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.test-result {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.test-title {
+  font-weight: 600;
+}
+.test-result.ok {
+  border-color: var(--ok);
+}
+.test-result.ok .test-title {
+  color: var(--ok);
+}
+.test-result.warn {
+  border-color: var(--warn);
+}
+.test-result.warn .test-title {
+  color: var(--warn);
+}
+.test-result.err {
+  border-color: var(--danger);
+}
+.test-result.err .test-title {
+  color: var(--danger);
+}
+.test-result dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 2px 12px;
+}
+.test-result dt {
+  color: var(--fg-muted);
+}
+.test-result dd {
+  margin: 0;
+  min-width: 0;
+}
+/* A server's answer and a transport error can run long; the result stays a few lines tall. */
+.test-result pre,
+.test-message {
+  max-height: 72px;
+  overflow: auto;
+}
+.test-result pre {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--fg-muted);
+  white-space: pre-wrap;
+}
+.unsaved-note {
+  font-size: 11.5px;
+  color: var(--fg-muted);
+  white-space: nowrap;
+}
+/*
+ * Below this width the dialog is narrower than its 760px and the widest action row no longer fits.
+ * The list row still says "Unsaved".
+ */
+@media (max-width: 799px) {
+  .unsaved-note {
+    display: none;
+  }
+}
+
+.form-actions {
+  flex: none;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 12px 20px;
+  border-top: 1px solid var(--border);
+}
+.form-actions .spacer {
+  flex: 1;
+}
+.form-actions[hidden] {
+  display: none;
+}
+.confirm-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  /* Both lines can quote a connection's name. */
+  overflow-wrap: anywhere;
+}
+.confirm-message {
+  font-weight: 600;
+}

@@ -1,0 +1,54 @@
+name: Bug report
+description: Report a bug or unexpected behavior in Bakrac
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for reporting a bug! Please fill in the details below so we can reproduce it.
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: A clear description of the bug and what you expected to happen.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: How can we reproduce this issue?
+      placeholder: |
+        1. Open Bakrac and connect to...
+        2. Run request...
+        3. Observe...
+    validations:
+      required: true
+  - type: input
+    id: bakrac_version
+    attributes:
+      label: Bakrac version
+      placeholder: e.g. 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: macos_version
+    attributes:
+      label: macOS version
+      placeholder: e.g. macOS 15.2 (Apple Silicon)
+    validations:
+      required: true
+  - type: input
+    id: es_version
+    attributes:
+      label: Elasticsearch version
+      placeholder: e.g. 8.17.0 (if applicable)
+    validations:
+      required: false
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Screenshots, error messages, or logs (please redact any cluster URLs or credentials).
+    validations:
+      required: false

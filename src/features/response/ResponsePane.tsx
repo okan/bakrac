@@ -1,0 +1,67 @@
+import { useMemo } from "react";
+import { OutputPanel } from "./OutputPanel";
+import { formatBytes } from "@/core/text";
+import { renderBlocks } from "./output";
+import { notify } from "@/shared/notices";
+import { useRunStore } from "@/features/run";
+
+export function ResponsePane() {
+  const blocks = useRunStore((s) => s.blocks);
+  const running = useRunStore((s) => s.running);
+  const output = useMemo(() => renderBlocks(blocks), [blocks]);
+  const first = blocks[0];
+  const totalMs = blocks.reduce((a, b) => a + (b.response?.durationMs ?? 0), 0);
+  const totalBytes = blocks.reduce((a, b) => a + (b.response?.sizeBytes ?? 0), 0);
+
+  return (
+    <>
+      <div className="pane-header">
+        <span className="title">Response</span>
+        {running && <span className="dot busy" />}
+        {blocks.length === 1 && first?.response && (
+          <>
+            <span
+              className={`badge ${first.response.status < 300 ? "badge-ok" : first.response.status < 500 ? "badge-warn" : "badge-err"}`}
+            >
+              {first.response.status} {first.response.statusText}
+            </span>
+            <span className="meta">{first.response.durationMs} ms</span>
+            <span className="meta">{formatBytes(first.response.sizeBytes)}</span>
+          </>
+        )}
+        {blocks.length === 1 && first?.error && (
+          <span className={`badge ${first.stopped ? "badge-warn" : "badge-err"}`}>
+            {first.stopped ? "STOPPED" : "ERROR"}
+          </span>
+        )}
+        {output.truncated && <span className="badge badge-warn">truncated</span>}
+        {blocks.length > 1 && (
+          <>
+            <span className="badge badge-muted">{blocks.length} requests</span>
+            <span className="meta">{totalMs} ms</span>
+            <span className="meta">{formatBytes(totalBytes)}</span>
+          </>
+        )}
+        <div className="spacer" />
+        <button
+          className="btn btn-sm"
+          disabled={!output.text}
+          onClick={() => void navigator.clipboard.writeText(output.text).then(() => notify("Response copied"))}
+        >
+          Copy
+        </button>
+      </div>
+      <div className="output-area">
+        <OutputPanel text={output.display} plain={output.plain} onNotice={notify} />
+        {blocks.length === 0 && (
+          <div className="empty">
+            <div>Run a request to see the response here.</div>
+            <div>
+              <span className="kbd">⌘</span> + <span className="kbd">↩</span> runs the request at the cursor
+            </div>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}

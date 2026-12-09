@@ -1,0 +1,6 @@
+dist
+src-tauri/target
+src-tauri/gen
+src/platform/bindings
+pnpm-lock.yaml
+THIRD-PARTY-NOTICES.txt

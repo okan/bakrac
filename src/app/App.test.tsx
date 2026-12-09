@@ -1,0 +1,224 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { EditorView } from "@codemirror/view";
+import { forEachDiagnostic } from "@codemirror/lint";
+import type { EsResponse } from "@/platform/bindings/EsResponse";
+
+const esRequest = vi.fn();
+vi.mock("@/platform/backend", () => ({
+  isTauri: false,
+  esRequest: (...a: unknown[]) => esRequest(...a),
+  onQuitRequested: async () => () => {},
+  keychainSet: async () => {},
+  keychainDelete: async () => {},
+}));
+const { default: App } = await import("./App");
+
+const ok = (body: unknown): EsResponse => ({
+  status: 200,
+  statusText: "OK",
+  contentType: "application/json",
+  body: JSON.stringify(body),
+  durationMs: 1,
+  sizeBytes: 1,
+});
+
+beforeEach(() => {
+  localStorage.clear();
+  // jsdom has no layout; CodeMirror only needs these to exist.
+  document.createRange = () => {
+    const range = new Range();
+    range.getBoundingClientRect = () => new DOMRect();
+    range.getClientRects = () =>
+      ({ length: 0, item: () => null, [Symbol.iterator]: [][Symbol.iterator] }) as unknown as DOMRectList;
+    return range;
+  };
+  esRequest.mockImplementation((args: { path: string }) => {
+    if (args.path === "/") return Promise.resolve(ok({ cluster_name: "local-dev", version: { number: "8.17.0" } }));
+    if (args.path.startsWith("/_cat/indices")) return Promise.resolve(ok([{ index: "orders" }, { index: "products" }]));
+    return Promise.resolve(ok([]));
+  });
+});
+
+/** An editor's view once it is mounted; editors are created in an effect after the first render. */
+const viewIn = (selector: string) =>
+  waitFor(() => {
+    const el = document.querySelector<HTMLElement>(selector);
+    const view = el && EditorView.findFromDOM(el);
+    if (!view) throw new Error(`No editor at ${selector} yet`);
+    return view;
+  });
+const consoleView = () => viewIn(".pane-left .cm-editor");
+const outputText = async () => (await viewIn(".output-area .cm-editor")).state.doc.toString();
+
+describe("App", () => {
+  it("has nothing about updates in a browser", async () => {
+    render(<App />);
+    await consoleView();
+    await userEvent.click(screen.getByRole("button", { name: "Settings" }));
+    expect(screen.getByText("Request timeout")).toBeTruthy();
+    expect(screen.queryByText(/updates/i)).toBeNull();
+  });
+
+  it("shows the cluster of the saved connection and its environment", async () => {
+    localStorage.setItem(
+      "bakrac:connections",
+      JSON.stringify([
+        { id: "c1", name: "Prod EU", url: "http://es:9200", authType: "none", environment: "production" },
+      ]),
+    );
+    localStorage.setItem("bakrac:activeConnectionId", JSON.stringify("c1"));
+    render(<App />);
+    await waitFor(() => expect(screen.getByText("local-dev · v8.17.0 · 2 indices")).toBeTruthy());
+    expect(screen.getByText("Production")).toBeTruthy();
+    expect(document.querySelector(".topbar")?.className).toContain("env-production");
+  });
+
+  it("starts without a connection", async () => {
+    render(<App />);
+    await waitFor(() => expect(screen.getByText("No connection")).toBeTruthy());
+    expect(esRequest).not.toHaveBeenCalled();
+  });
+
+  it("saves the request at the cursor and adds it back from the Saved tab", async () => {
+    localStorage.setItem("bakrac:editorContent", JSON.stringify('GET /orders/_search\n{\n  "size": 2\n}\n'));
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole("button", { name: "Save" }));
+    const name = screen.getByRole("textbox", { name: "Name" });
+    expect((name as HTMLInputElement).value).toBe("GET /orders/_search");
+    await user.keyboard("Latest orders{Enter}");
+    expect(screen.getByText("Saved “Latest orders”")).toBeTruthy();
+    expect(JSON.parse(localStorage.getItem("bakrac:savedQueries")!)).toMatchObject([
+      { name: "Latest orders", text: 'GET /orders/_search\n{\n  "size": 2\n}' },
+    ]);
+
+    await user.click(screen.getByRole("button", { name: "History" }));
+    await user.click(screen.getByRole("tab", { name: /Saved/ }));
+    await user.click(screen.getByRole("button", { name: "Add to editor" }));
+    const view = await consoleView();
+    const request = 'GET /orders/_search\n{\n  "size": 2\n}';
+    expect(view.state.doc.toString()).toBe(`${request}\n\n# Latest orders\n${request}\n`);
+    // The cursor lands on the inserted request, not on its name comment.
+    expect(view.state.doc.lineAt(view.state.selection.main.head).number).toBe(7);
+  });
+
+  function connect(editorContent: string) {
+    localStorage.setItem(
+      "bakrac:connections",
+      JSON.stringify([{ id: "c1", name: "Local", url: "http://es:9200", authType: "none" }]),
+    );
+    localStorage.setItem("bakrac:activeConnectionId", JSON.stringify("c1"));
+    localStorage.setItem("bakrac:editorContent", JSON.stringify(editorContent));
+  }
+
+  function hangOn(path: string, runningTasks: (opaqueId: string) => unknown = () => ({ nodes: {} })) {
+    const calls: Array<{ requestId?: string; timeoutMs?: number }> = [];
+    esRequest.mockImplementation(
+      (args: { path: string; requestId?: string; timeoutMs?: number; signal?: AbortSignal }) => {
+        if (args.path === "/") return Promise.resolve(ok({ cluster_name: "local-dev", version: { number: "8.17.0" } }));
+        if (args.path === path) {
+          calls.push(args);
+          return new Promise((_, reject) =>
+            args.signal?.addEventListener("abort", () => reject(new Error("Request stopped"))),
+          );
+        }
+        if (args.path === "/_tasks") return Promise.resolve(ok(runningTasks(calls[0]?.requestId ?? "")));
+        return Promise.resolve(ok([]));
+      },
+    );
+    return calls;
+  }
+
+  it("stops a batch with the Stop button and cancels what it left running on the cluster", async () => {
+    connect("POST /orders/_delete_by_query\n{}\n\nGET /orders/_count");
+    const calls = hangOn("/orders/_delete_by_query", (id) => ({
+      nodes: { n1: { tasks: { "n1:7": { cancellable: true, headers: { "X-Opaque-Id": id } } } } },
+    }));
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByText(/local-dev/);
+    const view = await consoleView();
+    view.dispatch({ selection: { anchor: 0, head: view.state.doc.length } });
+    await user.click(screen.getByRole("button", { name: /Run/ }));
+    await user.click(await screen.findByRole("button", { name: /Stop/ }));
+
+    await waitFor(async () => expect(await outputText()).toContain("[STOPPED]"));
+    expect(await outputText()).toContain(
+      "# POST /orders/_delete_by_query [STOPPED]\nStopped. Its task on the cluster was cancelled too.",
+    );
+    expect(await outputText()).toContain("# GET /orders/_count [STOPPED]\nNot sent: an earlier request was stopped");
+    expect(calls[0].requestId).toMatch(/^[\w-]{36}$/);
+    expect(esRequest).toHaveBeenCalledWith(expect.objectContaining({ method: "POST", path: "/_tasks/n1:7/_cancel" }));
+    expect(esRequest).not.toHaveBeenCalledWith(expect.objectContaining({ path: "/orders/_count" }));
+    expect(screen.getByRole("button", { name: /Run/ })).toBeTruthy();
+  });
+
+  it("stops with Esc and sends the timeout chosen in Settings", async () => {
+    connect("GET /orders/_search");
+    const calls = hangOn("/orders/_search");
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByText(/local-dev/);
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+    await user.click(screen.getByRole("button", { name: /^30 s/ }));
+    expect(JSON.parse(localStorage.getItem("bakrac:requestTimeoutMs")!)).toBe(30_000);
+
+    await user.click(screen.getByRole("button", { name: /Run/ }));
+    await screen.findByRole("button", { name: /Stop/ });
+    expect(calls[0].timeoutMs).toBe(30_000);
+    await user.keyboard("{Escape}");
+    await waitFor(async () => expect(await outputText()).toBe("Stopped."));
+    expect(screen.getByText("STOPPED")).toBeTruthy();
+  });
+
+  it("marks where Elasticsearch found an error, and keeps the mark through a pending lint pass", async () => {
+    connect('GET /orders/_search\n{\n  # match needs an object\n  "query": {\n    "match": []\n  }\n}');
+    const error = {
+      root_cause: [
+        { type: "parsing_exception", reason: "[match] unknown token [START_ARRAY] after [query]", line: 3, col: 14 },
+      ],
+    };
+    esRequest.mockImplementation((args: { path: string }) => {
+      if (args.path === "/") return Promise.resolve(ok({ cluster_name: "local-dev", version: { number: "8.17.0" } }));
+      if (args.path === "/orders/_search") {
+        return Promise.resolve({ ...ok({ error, status: 400 }), status: 400, statusText: "Bad Request" });
+      }
+      return Promise.resolve(ok([]));
+    });
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByText(/local-dev/);
+    const view = await consoleView();
+    // Typing schedules a lint pass; run before it fires.
+    view.dispatch({ changes: { from: view.state.doc.length, insert: "\n" } });
+    await user.click(screen.getByRole("button", { name: /Run/ }));
+
+    const marks = () => {
+      const out: string[] = [];
+      forEachDiagnostic(view.state, (d, from, to) =>
+        out.push(`${d.source}: ${view.state.sliceDoc(from, to)} ${d.message}`),
+      );
+      return out;
+    };
+    const expected = ["Elasticsearch: [ parsing_exception: [match] unknown token [START_ARRAY] after [query]"];
+    await waitFor(() => expect(marks()).toEqual(expected));
+    await new Promise((r) => setTimeout(r, 800));
+    expect(marks()).toEqual(expected);
+  });
+
+  it("saves the request below a name comment when the cursor is on the comment", async () => {
+    const doc = "GET /a\n\n# Latest orders\nGET /orders/_search";
+    localStorage.setItem("bakrac:editorContent", JSON.stringify(doc));
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole("button", { name: "Save" });
+    const view = await consoleView();
+    view.dispatch({ selection: { anchor: doc.indexOf("Latest") } });
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect((screen.getByRole("textbox", { name: "Name" }) as HTMLInputElement).value).toBe("Latest orders");
+    expect(document.querySelector(".save-preview")?.textContent).toBe("GET /orders/_search");
+  });
+});

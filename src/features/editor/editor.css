@@ -1,0 +1,18 @@
+.editor-host .cm-content {
+  user-select: text;
+}
+
+.run-marker {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ok);
+  cursor: pointer;
+  font-size: 10px;
+}
+.run-marker:hover {
+  background: var(--accent-soft);
+}

@@ -1,0 +1,61 @@
+.confirm-target {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.confirm-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  max-height: 220px;
+  overflow: auto;
+}
+.confirm-list li {
+  padding: 6px 10px;
+  font-family: var(--mono);
+  font-size: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.confirm-line {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+.confirm-reason {
+  margin-top: 2px;
+  font-family: var(--sans);
+  font-size: 11.5px;
+  color: var(--prod);
+}
+.confirm-list li:last-child {
+  border-bottom: none;
+}
+.confirm-list li .path {
+  word-break: break-all;
+}
+.confirm-list li.irreversible {
+  background: var(--prod-soft);
+}
+.confirm-list .tag {
+  margin-left: auto;
+  font-family: var(--sans);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--prod);
+  white-space: nowrap;
+}
+.btn-prod {
+  background: var(--prod);
+  border-color: var(--prod);
+  color: var(--on-prod);
+}
+.btn-prod:hover {
+  filter: brightness(1.08);
+  border-color: var(--prod);
+}
+.btn-prod:disabled {
+  filter: none;
+}

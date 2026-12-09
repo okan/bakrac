@@ -1,0 +1,12 @@
+peerDependencyRules:
+  allowedVersions:
+    # eslint-plugin-jsx-a11y 6.10.2 limits its peer range to ESLint 9, but its
+    # rules run correctly on ESLint 10. Remove once the plugin widens the range.
+    eslint-plugin-jsx-a11y>eslint: "10"
+
+overrides:
+  # minimatch >= 7.0.0 < 11.0.1 has a security advisory; eslint and
+  # typescript-eslint still depend on 10.x. The 3.x copies are outside the
+  # affected range and have a different API, so they are left alone.
+  # Remove once upstream packages adopt minimatch >= 11.0.1.
+  "minimatch@>=7.0.0 <11.0.1": "^11.0.1"
