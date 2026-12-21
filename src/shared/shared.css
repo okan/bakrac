@@ -72,6 +72,8 @@
   min-height: 0;
   min-width: 0;
   position: relative;
+  /* Confines CodeMirror's high internal z-indices (e.g. .cm-panels at 300) below app menus and overlays. */
+  z-index: 0;
 }
 .pane {
   display: flex;
