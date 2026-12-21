@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { EditorView } from "@codemirror/view";
 import { foldedRanges } from "@codemirror/language";
+import { useRunStore } from "@/features/run";
 import { OutputPanel } from "./OutputPanel";
+import { ResponsePane } from "./ResponsePane";
 
 const json = JSON.stringify(
   { hits: { hits: [{ _source: { price: 12 } }, { _source: { price: 13 } }] }, took: 4 },
@@ -20,6 +22,10 @@ beforeEach(() => {
     range.getClientRects = () => ({ length: 0, item: () => null, [Symbol.iterator]: [][Symbol.iterator] });
     return range;
   };
+});
+
+afterEach(() => {
+  useRunStore.setState({ blocks: [], running: false });
 });
 
 const view = () =>
@@ -66,5 +72,57 @@ describe("OutputPanel", () => {
   it("has no path bar for plain text", () => {
     render(<OutputPanel text={"green open orders"} plain />);
     expect(screen.queryByText("Fold")).toBeNull();
+  });
+
+  it("opens search with Ctrl+F, finds matches, and closes with Escape", async () => {
+    const user = userEvent.setup();
+    render(<OutputPanel text={json} plain={false} />);
+    const v = await view();
+    expect(v.contentDOM.getAttribute("tabindex")).toBe("0");
+
+    v.contentDOM.focus();
+    await user.keyboard("{Control>}f{/Control}");
+
+    const input = await screen.findByPlaceholderText("Find");
+    expect(document.activeElement).toBe(input);
+
+    await user.type(input, "price");
+    // @codemirror/search checks legacy `e.keyCode === 13`, which user-event leaves as 0.
+    fireEvent.keyDown(input, { key: "Enter", keyCode: 13 });
+    expect(v.state.sliceDoc(v.state.selection.main.from, v.state.selection.main.to)).toBe("price");
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByPlaceholderText("Find")).toBeNull());
+    expect(document.activeElement).toBe(v.contentDOM);
+  });
+});
+
+describe("ResponsePane", () => {
+  it("opens search with Cmd+F when focus is on another control in the pane", async () => {
+    useRunStore.setState({
+      running: false,
+      blocks: [
+        {
+          method: "GET",
+          path: "/_search",
+          response: {
+            status: 200,
+            statusText: "OK",
+            contentType: "application/json",
+            body: json,
+            durationMs: 4,
+            sizeBytes: json.length,
+          },
+        },
+      ],
+    });
+    const user = userEvent.setup();
+    render(<ResponsePane />);
+    await view();
+
+    await user.click(screen.getByRole("button", { name: "Copy" }));
+    await user.keyboard("{Meta>}f{/Meta}");
+
+    expect(await screen.findByPlaceholderText("Find")).toBeTruthy();
   });
 });

@@ -1,11 +1,13 @@
-import { useMemo } from "react";
-import { OutputPanel } from "./OutputPanel";
+import { useEffect, useMemo, useRef } from "react";
+import { OutputPanel, type OutputPanelHandle } from "./OutputPanel";
 import { formatBytes } from "@/core/text";
 import { renderBlocks } from "./output";
 import { notify } from "@/shared/notices";
 import { useRunStore } from "@/features/run";
 
 export function ResponsePane() {
+  const paneRef = useRef<HTMLDivElement>(null);
+  const outputRef = useRef<OutputPanelHandle>(null);
   const blocks = useRunStore((s) => s.blocks);
   const running = useRunStore((s) => s.running);
   const output = useMemo(() => renderBlocks(blocks), [blocks]);
@@ -13,8 +15,22 @@ export function ResponsePane() {
   const totalMs = blocks.reduce((a, b) => a + (b.response?.durationMs ?? 0), 0);
   const totalBytes = blocks.reduce((a, b) => a + (b.response?.sizeBytes ?? 0), 0);
 
+  useEffect(() => {
+    const el = paneRef.current;
+    if (!el) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "f") {
+        e.preventDefault();
+        outputRef.current?.openSearch();
+      }
+    };
+    el.addEventListener("keydown", onKeyDown);
+    return () => el.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   return (
-    <>
+    <div className="response-pane" ref={paneRef} tabIndex={-1}>
       <div className="pane-header">
         <span className="title">Response</span>
         {running && <span className="dot busy" />}
@@ -52,7 +68,7 @@ export function ResponsePane() {
         </button>
       </div>
       <div className="output-area">
-        <OutputPanel text={output.display} plain={output.plain} onNotice={notify} />
+        <OutputPanel ref={outputRef} text={output.display} plain={output.plain} onNotice={notify} />
         {blocks.length === 0 && (
           <div className="empty">
             <div>Run a request to see the response here.</div>
@@ -62,6 +78,6 @@ export function ResponsePane() {
           </div>
         )}
       </div>
-    </>
+    </div>
   );
 }
