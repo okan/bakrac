@@ -34,6 +34,12 @@ const GearIcon = () => (
   </svg>
 );
 
+const ChevronDownIcon = () => (
+  <svg {...iconProps} width={13} height={13} className="conn-select-chevron">
+    <path d="M6 9l6 6 6-6" />
+  </svg>
+);
+
 const SHORTCUTS: Array<[string, string[]]> = [
   ["Run request", ["⌘", "↩"]],
   ["Stop running request", ["Esc"]],
@@ -53,14 +59,38 @@ export function TopBar() {
   const activeId = useConnectionsStore((s) => s.activeConnectionId);
   const status = useConnectionsStore((s) => s.status);
   const indexCount = useConnectionsStore((s) => s.indices.length);
-  const environment = useConnectionsStore((s) => selectActive(s)?.environment) ?? "local";
+  const active = useConnectionsStore(selectActive);
+  const environment = active?.environment ?? "local";
   const variableCount = useVariablesStore((s) => s.variables.length);
   const theme = useSettingsStore((s) => s.theme);
   const requestTimeoutMs = useSettingsStore((s) => s.requestTimeoutMs);
   const checkForUpdates = useSettingsStore((s) => s.checkForUpdates);
   const openOverlay = useOverlayStore((s) => s.set);
+  const [connMenuOpen, setConnMenuOpen] = useState(false);
+  const connMenuRef = useRef<HTMLDivElement>(null);
+  const connButtonRef = useRef<HTMLButtonElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!connMenuOpen) return;
+    const close = (e: MouseEvent) => {
+      if (connMenuRef.current && !connMenuRef.current.contains(e.target as Node)) setConnMenuOpen(false);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setConnMenuOpen(false);
+        connButtonRef.current?.focus();
+      }
+    };
+    window.addEventListener("mousedown", close);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("mousedown", close);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [connMenuOpen]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -88,22 +118,55 @@ export function TopBar() {
         <img className="brand-mark" src={brandMark} alt="" />
         <span>Bakrac</span>
       </div>
-      <select
-        className="select"
-        value={activeId ?? ""}
-        onChange={(e) => {
-          if (e.target.value === "__manage") openOverlay({ connections: true });
-          else useConnectionsStore.getState().select(e.target.value);
-        }}
-      >
-        {connections.length === 0 && <option value="">No connections</option>}
-        {connections.map((c) => (
-          <option key={c.id} value={c.id}>
-            {c.name}
-          </option>
-        ))}
-        <option value="__manage">Manage connections…</option>
-      </select>
+      <div className="menu-wrap" ref={connMenuRef}>
+        <button
+          ref={connButtonRef}
+          type="button"
+          className={`select conn-select${connMenuOpen ? " open" : ""}`}
+          aria-label="Active connection"
+          aria-haspopup="menu"
+          aria-expanded={connMenuOpen}
+          onClick={() => {
+            setMenuOpen(false);
+            setConnMenuOpen((o) => !o);
+          }}
+        >
+          <span className="conn-select-label">{active ? active.name : "No connections"}</span>
+          <ChevronDownIcon />
+        </button>
+        {connMenuOpen && (
+          <div className="menu menu-left conn-menu" role="menu">
+            {connections.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                role="menuitemradio"
+                aria-checked={c.id === activeId}
+                className={`menu-item${c.id === activeId ? " active" : ""}`}
+                onClick={() => {
+                  setConnMenuOpen(false);
+                  useConnectionsStore.getState().select(c.id);
+                }}
+              >
+                <span className="conn-menu-name">{c.name}</span>
+                {c.id === activeId && <span aria-hidden>✓</span>}
+              </button>
+            ))}
+            {connections.length > 0 && <div className="menu-sep" />}
+            <button
+              type="button"
+              role="menuitem"
+              className="menu-item"
+              onClick={() => {
+                setConnMenuOpen(false);
+                openOverlay({ connections: true });
+              }}
+            >
+              Manage connections…
+            </button>
+          </div>
+        )}
+      </div>
       {environment === "production" && <span className="env-badge env-production">Production</span>}
       {environment === "test" && <span className="env-badge env-test">Test</span>}
       <div className="conn-status" title={statusText}>
@@ -138,7 +201,10 @@ export function TopBar() {
         <button
           type="button"
           className={`icon-btn${menuOpen ? " open" : ""}`}
-          onClick={() => setMenuOpen((o) => !o)}
+          onClick={() => {
+            setConnMenuOpen(false);
+            setMenuOpen((o) => !o);
+          }}
           aria-label="Settings"
           aria-expanded={menuOpen}
           title="Settings"

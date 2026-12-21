@@ -221,4 +221,40 @@ describe("App", () => {
     expect((screen.getByRole("textbox", { name: "Name" }) as HTMLInputElement).value).toBe("Latest orders");
     expect(document.querySelector(".save-preview")?.textContent).toBe("GET /orders/_search");
   });
+
+  it("switches connections and opens the manager from the dropdown menu", async () => {
+    localStorage.setItem(
+      "bakrac:connections",
+      JSON.stringify([
+        { id: "c1", name: "Alpha", url: "http://es:9200", authType: "none" },
+        { id: "c2", name: "Beta", url: "http://es:9200", authType: "none" },
+      ]),
+    );
+    localStorage.setItem("bakrac:activeConnectionId", JSON.stringify("c2"));
+    const user = userEvent.setup();
+    render(<App />);
+    const trigger = await screen.findByRole("button", { name: "Active connection" });
+    expect(trigger.textContent).toBe("Beta");
+
+    await user.click(trigger);
+    const alpha = screen.getByRole("menuitemradio", { name: "Alpha" });
+    const beta = screen.getByRole("menuitemradio", { name: "Beta" });
+    expect(alpha.getAttribute("aria-checked")).toBe("false");
+    expect(beta.getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("menuitem", { name: "Manage connections…" })).toBeTruthy();
+
+    await user.click(alpha);
+    expect(trigger.textContent).toBe("Alpha");
+    expect(JSON.parse(localStorage.getItem("bakrac:activeConnectionId")!)).toBe("c1");
+    expect(screen.queryByRole("menu")).toBeNull();
+
+    await user.click(trigger);
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+
+    await user.click(trigger);
+    await user.click(screen.getByRole("menuitem", { name: "Manage connections…" }));
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
 });

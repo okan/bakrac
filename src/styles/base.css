@@ -115,6 +115,10 @@ select {
   padding: 4px;
   z-index: 50;
 }
+.menu.menu-left {
+  left: 0;
+  right: auto;
+}
 .menu-item {
   display: flex;
   align-items: center;
