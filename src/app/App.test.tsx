@@ -257,4 +257,53 @@ describe("App", () => {
     await user.click(screen.getByRole("menuitem", { name: "Manage connections…" }));
     expect(screen.getByRole("dialog")).toBeTruthy();
   });
+
+  it("closes the connection menu on Esc without stopping a running request", async () => {
+    connect("GET /orders/_search");
+    hangOn("/orders/_search");
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByText(/local-dev/);
+    await user.click(screen.getByRole("button", { name: /Run/ }));
+    await screen.findByRole("button", { name: /Stop/ });
+
+    await user.click(screen.getByRole("button", { name: "Active connection" }));
+    expect(screen.getByRole("menu")).toBeTruthy();
+    await user.keyboard("{Escape}");
+
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(screen.getByRole("button", { name: /Stop/ })).toBeTruthy();
+    expect(screen.queryByText("STOPPED")).toBeNull();
+  });
+
+  it("keeps focus on the connection button after keyboard selection and dialog close", async () => {
+    localStorage.setItem(
+      "bakrac:connections",
+      JSON.stringify([
+        { id: "c1", name: "Alpha", url: "http://es:9200", authType: "none" },
+        { id: "c2", name: "Beta", url: "http://es:9200", authType: "none" },
+      ]),
+    );
+    localStorage.setItem("bakrac:activeConnectionId", JSON.stringify("c2"));
+    const user = userEvent.setup();
+    render(<App />);
+    const trigger = await screen.findByRole("button", { name: "Active connection" });
+
+    trigger.focus();
+    await user.keyboard("{Enter}");
+    await user.tab();
+    const alpha = screen.getByRole("menuitemradio", { name: "Alpha" });
+    expect(document.activeElement).toBe(alpha);
+    await user.keyboard("{Enter}");
+    expect(trigger.textContent).toBe("Alpha");
+    expect(document.activeElement).toBe(trigger);
+
+    await user.keyboard("{Enter}");
+    screen.getByRole("menuitem", { name: "Manage connections…" }).focus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
 });

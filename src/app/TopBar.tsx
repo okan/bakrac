@@ -85,10 +85,10 @@ export function TopBar() {
       }
     };
     window.addEventListener("mousedown", close);
-    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keydown", onKeyDown, true);
     return () => {
       window.removeEventListener("mousedown", close);
-      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keydown", onKeyDown, true);
     };
   }, [connMenuOpen]);
 
@@ -143,7 +143,8 @@ export function TopBar() {
                 role="menuitemradio"
                 aria-checked={c.id === activeId}
                 className={`menu-item${c.id === activeId ? " active" : ""}`}
-                onClick={() => {
+                onClick={(e) => {
+                  if (document.activeElement === e.currentTarget) connButtonRef.current?.focus();
                   setConnMenuOpen(false);
                   useConnectionsStore.getState().select(c.id);
                 }}
@@ -157,7 +158,8 @@ export function TopBar() {
               type="button"
               role="menuitem"
               className="menu-item"
-              onClick={() => {
+              onClick={(e) => {
+                if (document.activeElement === e.currentTarget) connButtonRef.current?.focus();
                 setConnMenuOpen(false);
                 openOverlay({ connections: true });
               }}
