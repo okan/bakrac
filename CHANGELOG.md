@@ -10,3 +10,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Initial release.
+- Search in the response pane with ⌘F, and a connection dropdown that opens below the top bar ([#7](https://github.com/okan/bakrac/pull/7), thanks @kucukmustafaa).
