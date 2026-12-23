@@ -57,6 +57,40 @@
   background: var(--accent-soft);
   color: var(--accent);
 }
+.conn-select {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 140px;
+  max-width: 220px;
+  cursor: pointer;
+}
+.conn-select:hover,
+.conn-select.open {
+  border-color: var(--accent);
+}
+.conn-select-label,
+.conn-menu-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.conn-select-chevron {
+  flex: none;
+  color: var(--fg-muted);
+  transition: transform 0.12s ease;
+}
+.conn-select.open .conn-select-chevron {
+  transform: rotate(180deg);
+}
+.conn-menu {
+  min-width: 220px;
+  max-width: 300px;
+  max-height: min(320px, calc(100vh - 72px));
+  overflow-y: auto;
+}
 .conn-status {
   display: flex;
   align-items: center;

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { Compartment, EditorState, type Extension, type Text } from "@codemirror/state";
 import { EditorView, keymap, lineNumbers, drawSelection, highlightActiveLine } from "@codemirror/view";
 import {
@@ -10,11 +10,15 @@ import {
   foldedRanges,
   foldEffect,
 } from "@codemirror/language";
-import { searchKeymap, highlightSelectionMatches } from "@codemirror/search";
+import { openSearchPanel, search, searchKeymap, highlightSelectionMatches } from "@codemirror/search";
 import { defaultKeymap } from "@codemirror/commands";
 import { outputLanguage, bracketFolding, foldRangesAtDepth } from "@/core/language";
 import { editorTheme, consoleHighlighting } from "@/core/editorTheme";
 import { jsonPathAt } from "./jsonPath";
+
+export interface OutputPanelHandle {
+  openSearch(): void;
+}
 
 interface Props {
   text: string;
@@ -42,7 +46,17 @@ function toggleFoldAll(view: EditorView) {
   return hasFolds ? unfoldAll(view) : foldAll(view);
 }
 
-export function OutputPanel({ text, plain, onNotice }: Props) {
+function openAndFocusSearch(view: EditorView) {
+  openSearchPanel(view);
+  const input = view.dom.querySelector<HTMLInputElement>(".cm-panel.cm-search input[main-field]");
+  if (input && view.root.activeElement !== input) {
+    input.focus();
+    input.select();
+  }
+  return true;
+}
+
+export const OutputPanel = forwardRef<OutputPanelHandle, Props>(function OutputPanel({ text, plain, onNotice }, ref) {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const langCompartment = useRef(new Compartment());
@@ -78,15 +92,18 @@ export function OutputPanel({ text, plain, onNotice }: Props) {
           drawSelection(),
           highlightActiveLine(),
           bracketMatching(),
+          search({ top: true }),
           highlightSelectionMatches(),
           langCompartment.current.of(languageExt(plain)),
           editorTheme,
           EditorState.readOnly.of(true),
           EditorView.editable.of(false),
+          EditorView.contentAttributes.of({ tabindex: "0" }),
           keymap.of([
             { key: "Mod-Alt-l", run: toggleFoldAll },
             ...levelKeys,
             { key: "Alt-0", run: unfoldAll },
+            { key: "Mod-f", run: openAndFocusSearch, scope: "editor search-panel" },
             ...searchKeymap,
             ...foldKeymap,
             ...defaultKeymap,
@@ -99,7 +116,15 @@ export function OutputPanel({ text, plain, onNotice }: Props) {
       parent: hostRef.current,
     });
     viewRef.current = view;
+    const onScrollMouseDown = (e: MouseEvent) => {
+      if (e.target === view.scrollDOM) {
+        e.preventDefault();
+        view.focus();
+      }
+    };
+    view.scrollDOM.addEventListener("mousedown", onScrollMouseDown);
     return () => {
+      view.scrollDOM.removeEventListener("mousedown", onScrollMouseDown);
       if (pathTimer.current) clearTimeout(pathTimer.current);
       view.destroy();
       viewRef.current = null;
@@ -120,6 +145,16 @@ export function OutputPanel({ text, plain, onNotice }: Props) {
     });
     view.scrollDOM.scrollTop = 0;
   }, [text, plain]);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      openSearch: () => {
+        if (viewRef.current) openAndFocusSearch(viewRef.current);
+      },
+    }),
+    [],
+  );
 
   const onView = (command: (view: EditorView) => unknown) => {
     if (viewRef.current) command(viewRef.current);
@@ -176,4 +211,4 @@ export function OutputPanel({ text, plain, onNotice }: Props) {
       )}
     </>
   );
-}
+});
