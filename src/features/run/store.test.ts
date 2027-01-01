@@ -169,6 +169,6 @@ describe("run store", () => {
     const doc = Text.of(["GET /a"]);
     start([get("/a")], doc);
     await vi.waitFor(() => expect(run().running).toBe(false));
-    expect(run().serverErrors).toEqual({ errors: [], doc });
+    expect(run().serverErrors).toEqual({ errors: [], doc, tabId: "" });
   });
 });

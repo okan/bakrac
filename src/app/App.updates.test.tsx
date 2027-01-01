@@ -78,7 +78,7 @@ describe("the check when the app starts", () => {
     findUpdate.mockResolvedValue({ version: "0.2.0", install });
     let savedAtRestart: string | null = null;
     restartApp.mockImplementation(() => {
-      savedAtRestart = localStorage.getItem("bakrac:editorContent");
+      savedAtRestart = localStorage.getItem("bakrac:editorTabs");
       return Promise.resolve();
     });
     const view = await started();
@@ -88,7 +88,7 @@ describe("the check when the app starts", () => {
     await userEvent.click(button("Install and restart"));
     await waitFor(() => expect(restartApp).toHaveBeenCalledTimes(1));
     expect(install).toHaveBeenCalledTimes(1);
-    expect(savedAtRestart).toBe(JSON.stringify("GET /typed-just-now"));
+    expect(savedAtRestart).toContain("GET /typed-just-now");
   });
 });
 

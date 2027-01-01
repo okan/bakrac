@@ -11,32 +11,35 @@ import { ConsolePane } from "./ConsolePane";
 import { linkStores } from "./links";
 import { useOverlayStore } from "./overlays";
 import { useStopOnEscape } from "./useStopOnEscape";
+import { useTabShortcuts } from "./useTabShortcuts";
 import { editorSaver } from "./editorSaver";
 import { useFlushOnExit } from "./useFlushOnExit";
 import { EditorHandleProvider, useEditorHandle } from "@/features/editor";
 import { ResponsePane } from "@/features/response";
+import { ConfirmCloseDialog } from "@/features/tabs";
 import { UpdateNotice } from "@/features/updates";
 import { Toast } from "@/shared/Toast";
 
 export default function App() {
-  const [editorContent, setEditorContent] = useState<string | null>(null);
+  const [ready, setReady] = useState(false);
   // Listening from the first render, so ⌘Q is answered while the stored state is still loading.
-  useFlushOnExit(editorSaver.flush);
+  useFlushOnExit(() => editorSaver.flush());
   useEffect(() => {
-    void boot().then((b) => setEditorContent(b.editorContent));
+    void boot().then(() => setReady(true));
   }, []);
   useEffect(() => linkStores(), []);
-  if (editorContent === null) return null;
+  if (!ready) return null;
   return (
     <EditorHandleProvider>
-      <Shell initialDoc={editorContent} />
+      <Shell />
     </EditorHandleProvider>
   );
 }
 
-function Shell({ initialDoc }: { initialDoc: string }) {
+function Shell() {
   const editorRef = useEditorHandle();
   useStopOnEscape();
+  useTabShortcuts();
 
   const overlays = useOverlayStore();
   const { saveDraft, set: setOverlays } = overlays;
@@ -44,7 +47,7 @@ function Shell({ initialDoc }: { initialDoc: string }) {
   return (
     <div className="app">
       <TopBar />
-      <SplitPane left={<ConsolePane initialDoc={initialDoc} />} right={<ResponsePane />} />
+      <SplitPane left={<ConsolePane />} right={<ResponsePane />} />
       {overlays.connections && <ConnectionsDialog onClose={() => setOverlays({ connections: false })} />}
       {overlays.drawer && <RequestsDrawer onClose={() => setOverlays({ drawer: false })} />}
       {saveDraft && (
@@ -59,7 +62,8 @@ function Shell({ initialDoc }: { initialDoc: string }) {
       )}
       {overlays.variables && <VariablesDialog onClose={() => setOverlays({ variables: false })} />}
       <ConfirmRunDialog />
-      <UpdateNotice beforeRestart={editorSaver.flush} />
+      <ConfirmCloseDialog />
+      <UpdateNotice beforeRestart={() => editorSaver.flush()} />
       <Toast />
     </div>
   );

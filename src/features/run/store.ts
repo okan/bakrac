@@ -19,14 +19,21 @@ interface PendingRun {
   items: ConfirmItem[];
   /** The document the batch was taken from; error positions are only marked while it is unchanged. */
   doc: Text | null;
+  tabId: string;
 }
 
 interface RunState {
   blocks: OutputBlock[];
   running: boolean;
+  /** Tab that started the current or last run; results belong to it. */
+  runningTabId: string | null;
   pending: PendingRun | null;
-  serverErrors: { errors: Array<{ request: ParsedRequest; location: ServerErrorLocation }>; doc: Text } | null;
-  start: (reqs: ParsedRequest[], doc: Text | null) => StartResult;
+  serverErrors: {
+    errors: Array<{ request: ParsedRequest; location: ServerErrorLocation }>;
+    doc: Text;
+    tabId: string;
+  } | null;
+  start: (reqs: ParsedRequest[], doc: Text | null, tabId?: string) => StartResult;
   confirm: () => void;
   cancel: () => void;
   /** Stops the running request; the ones after it are not sent. */
@@ -38,10 +45,11 @@ let controller: AbortController | null = null;
 export const useRunStore = create<RunState>()((set, get) => ({
   blocks: [],
   running: false,
+  runningTabId: null,
   pending: null,
   serverErrors: null,
 
-  start: (reqs, doc) => {
+  start: (reqs, doc, tabId = "") => {
     const active = selectActive(useConnectionsStore.getState());
     if (!active) return "no-connection";
     if (get().running || get().pending) return "busy";
@@ -49,10 +57,10 @@ export const useRunStore = create<RunState>()((set, get) => ({
     const prepared = prepareRequests(reqs, values);
     const items = productionConfirmation(prepared, active.environment);
     if (items) {
-      set({ pending: { connection: active, prepared, items, doc } });
+      set({ pending: { connection: active, prepared, items, doc, tabId } });
       return "confirm";
     }
-    void execute(active, prepared, doc);
+    void execute(active, prepared, doc, tabId);
     return "started";
   },
 
@@ -60,7 +68,7 @@ export const useRunStore = create<RunState>()((set, get) => ({
     const { pending } = get();
     if (!pending) return;
     set({ pending: null });
-    void execute(pending.connection, pending.prepared, pending.doc);
+    void execute(pending.connection, pending.prepared, pending.doc, pending.tabId);
   },
 
   cancel: () => set({ pending: null }),
@@ -68,9 +76,9 @@ export const useRunStore = create<RunState>()((set, get) => ({
   stop: () => controller?.abort(),
 }));
 
-async function execute(conn: Connection, prepared: PreparedRequest[], doc: Text | null) {
+async function execute(conn: Connection, prepared: PreparedRequest[], doc: Text | null, tabId: string) {
   const run = useRunStore;
-  run.setState({ running: true });
+  run.setState({ running: true, runningTabId: tabId, blocks: [] });
   const own = new AbortController();
   controller = own;
   const results: OutputBlock[] = [];
@@ -89,9 +97,9 @@ async function execute(conn: Connection, prepared: PreparedRequest[], doc: Text 
     run.setState({ blocks: [...results] });
   }
   controller = null;
-  run.setState({ serverErrors: doc ? { errors, doc } : null });
+  run.setState({ serverErrors: doc ? { errors, doc, tabId } : null });
   useHistoryStore.getState().push(entries.reverse());
-  run.setState({ running: false });
+  run.setState({ running: false, runningTabId: null });
   if (touchedIndices) {
     const connections = useConnectionsStore.getState();
     connections.clearFields();

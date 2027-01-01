@@ -2,9 +2,20 @@
   flex: 1;
   min-height: 0;
   min-width: 0;
+  position: relative;
+}
+
+.response-tab {
+  position: absolute;
+  inset: 0;
   display: flex;
   flex-direction: column;
   outline: none;
+}
+.response-tab.inactive,
+.response-layer.inactive {
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .output-area {
@@ -14,6 +25,18 @@
   position: relative;
   display: flex;
   flex-direction: column;
+}
+
+.response-layer {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.response-layer.inactive {
+  position: absolute;
+  inset: 0;
 }
 
 .output-host .cm-editor {

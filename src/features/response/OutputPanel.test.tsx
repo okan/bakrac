@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { EditorView } from "@codemirror/view";
 import { foldedRanges } from "@codemirror/language";
 import { useRunStore } from "@/features/run";
+import { useTabsStore } from "@/features/tabs";
 import { OutputPanel } from "./OutputPanel";
 import { ResponsePane } from "./ResponsePane";
 
@@ -25,12 +26,16 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  useRunStore.setState({ blocks: [], running: false });
+  useRunStore.setState({ blocks: [], running: false, runningTabId: null });
+  useTabsStore.setState({ resultsByTab: {} });
 });
 
 const view = () =>
   waitFor(() => {
-    const v = EditorView.findFromDOM(document.querySelector<HTMLElement>(".cm-editor")!);
+    const v = EditorView.findFromDOM(
+      document.querySelector<HTMLElement>(".response-tab:not(.inactive) .cm-editor") ??
+        document.querySelector<HTMLElement>(".cm-editor")!,
+    );
     if (!v) throw new Error("no editor yet");
     return v;
   });
@@ -99,23 +104,22 @@ describe("OutputPanel", () => {
 
 describe("ResponsePane", () => {
   it("opens search with Cmd+F when focus is on another control in the pane", async () => {
-    useRunStore.setState({
-      running: false,
-      blocks: [
-        {
-          method: "GET",
-          path: "/_search",
-          response: {
-            status: 200,
-            statusText: "OK",
-            contentType: "application/json",
-            body: json,
-            durationMs: 4,
-            sizeBytes: json.length,
-          },
+    const blocks = [
+      {
+        method: "GET",
+        path: "/_search",
+        response: {
+          status: 200,
+          statusText: "OK",
+          contentType: "application/json",
+          body: json,
+          durationMs: 4,
+          sizeBytes: json.length,
         },
-      ],
-    });
+      },
+    ];
+    useRunStore.setState({ running: false, blocks });
+    useTabsStore.setState({ resultsByTab: { [useTabsStore.getState().activeTabId]: blocks } });
     const user = userEvent.setup();
     render(<ResponsePane />);
     await view();
@@ -124,5 +128,38 @@ describe("ResponsePane", () => {
     await user.keyboard("{Meta>}f{/Meta}");
 
     expect(await screen.findByPlaceholderText("Find")).toBeTruthy();
+  });
+
+  it("keeps the response scroll position when returning to a tab", async () => {
+    const first = useTabsStore.getState().activeTabId;
+    const second = useTabsStore.getState().addTab();
+    const blocksFor = (id: string) => [
+      {
+        method: "GET",
+        path: `/${id}`,
+        response: {
+          status: 200,
+          statusText: "OK",
+          contentType: "application/json",
+          body: JSON.stringify({ id, pad: "x".repeat(200) }),
+          durationMs: 1,
+          sizeBytes: 1,
+        },
+      },
+    ];
+    useTabsStore.setState({
+      activeTabId: first,
+      resultsByTab: { [first]: blocksFor("a"), [second]: blocksFor("b") },
+    });
+    render(<ResponsePane />);
+    const scroller = () => document.querySelector<HTMLElement>(".response-tab:not(.inactive) .cm-scroller")!;
+    await view();
+    scroller().scrollTop = 48;
+
+    useTabsStore.getState().setActive(second);
+    await waitFor(() => expect(scroller().scrollTop).toBe(0));
+
+    useTabsStore.getState().setActive(first);
+    await waitFor(() => expect(scroller().scrollTop).toBe(48));
   });
 });

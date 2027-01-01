@@ -23,6 +23,8 @@ export interface OutputPanelHandle {
 interface Props {
   text: string;
   plain: boolean;
+  /** Hidden panels stay mounted so their scroll position is kept. */
+  active?: boolean;
   onNotice?: (message: string) => void;
 }
 
@@ -56,7 +58,10 @@ function openAndFocusSearch(view: EditorView) {
   return true;
 }
 
-export const OutputPanel = forwardRef<OutputPanelHandle, Props>(function OutputPanel({ text, plain, onNotice }, ref) {
+export const OutputPanel = forwardRef<OutputPanelHandle, Props>(function OutputPanel(
+  { text, plain, active = true, onNotice },
+  ref,
+) {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const langCompartment = useRef(new Compartment());
@@ -144,7 +149,12 @@ export const OutputPanel = forwardRef<OutputPanelHandle, Props>(function OutputP
       scrollIntoView: false,
     });
     view.scrollDOM.scrollTop = 0;
+    view.scrollDOM.scrollLeft = 0;
   }, [text, plain]);
+
+  useEffect(() => {
+    if (active) viewRef.current?.requestMeasure();
+  }, [active]);
 
   useImperativeHandle(
     ref,

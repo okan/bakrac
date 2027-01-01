@@ -51,7 +51,7 @@ const viewIn = (selector: string) =>
     return view;
   });
 const consoleView = () => viewIn(".pane-left .cm-editor");
-const outputText = async () => (await viewIn(".output-area .cm-editor")).state.doc.toString();
+const outputText = async () => (await viewIn(".response-tab:not(.inactive) .cm-editor")).state.doc.toString();
 
 describe("App", () => {
   it("has nothing about updates in a browser", async () => {
@@ -305,5 +305,28 @@ describe("App", () => {
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.activeElement).toBe(trigger);
+  });
+
+  it("keeps each console tab's text and last response", async () => {
+    connect("GET /orders/_search");
+    esRequest.mockImplementation((args: { path: string }) => {
+      if (args.path === "/") return Promise.resolve(ok({ cluster_name: "local-dev", version: { number: "8.17.0" } }));
+      if (args.path === "/orders/_search") return Promise.resolve(ok({ hits: { hits: [{ _id: "1" }] } }));
+      return Promise.resolve(ok([]));
+    });
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByText(/local-dev/);
+    await user.click(screen.getByRole("button", { name: /Run/ }));
+    await waitFor(async () => expect(await outputText()).toContain('"_id"'));
+
+    await user.click(screen.getByRole("button", { name: "New tab" }));
+    const view = await consoleView();
+    expect(view.state.doc.toString()).toBe("");
+    view.dispatch({ changes: { from: 0, insert: "GET /products/_search" } });
+
+    await user.click(screen.getAllByRole("tab")[0]);
+    expect((await consoleView()).state.doc.toString()).toBe("GET /orders/_search");
+    expect(await outputText()).toContain('"_id"');
   });
 });

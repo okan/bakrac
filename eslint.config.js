@@ -21,9 +21,10 @@ const FEATURE_IMPORTS = {
   variables: ["connections"],
   editor: ["connections"],
   run: ["editor", "connections", "variables", "settings", "history"],
-  response: ["run"],
+  response: ["run", "tabs"],
   saved: [],
   settings: [],
+  tabs: ["run"],
   updates: [],
 };
 

@@ -41,6 +41,11 @@ import type { FieldInfo } from "@/features/connections";
 import type { VariableValues } from "@/core/placeholders";
 import { variablesExtension, variablesChanged } from "./variablesExtension";
 
+export interface EditorSnapshot {
+  state: EditorState;
+  server: { doc: Text; diagnostics: Diagnostic[] } | null;
+}
+
 export interface ConsoleEditorHandle {
   selectedRequests(): ParsedRequest[];
   currentRequest(): ParsedRequest | null;
@@ -51,6 +56,9 @@ export interface ConsoleEditorHandle {
   currentDoc(): Text | null;
   /** Skipped when the document has changed since the requests ran on `doc`. */
   showServerErrors(errors: Array<{ request: ParsedRequest; location: ServerErrorLocation }>, doc: Text): void;
+  snapshot(): EditorSnapshot | null;
+  restore(snapshot: EditorSnapshot): void;
+  loadDoc(doc: string): void;
   refreshVariables(): void;
   focus(): void;
 }
@@ -107,6 +115,7 @@ export const ConsoleEditor = forwardRef<ConsoleEditorHandle, Props>(function Con
 ) {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
+  const extensionsRef = useRef<Extension[] | null>(null);
   // Latest callbacks for CodeMirror handlers; updated after each commit.
   const propsRef = useRef({ onChange, onRun, onSave, getIndices, getFields, onNotice, getVariables });
   useLayoutEffect(() => {
@@ -266,6 +275,7 @@ export const ConsoleEditor = forwardRef<ConsoleEditorHandle, Props>(function Con
       }),
     ];
 
+    extensionsRef.current = extensions;
     const view = new EditorView({
       state: EditorState.create({ doc: initialDoc, extensions }),
       parent: hostRef.current,
@@ -274,6 +284,7 @@ export const ConsoleEditor = forwardRef<ConsoleEditorHandle, Props>(function Con
     return () => {
       view.destroy();
       viewRef.current = null;
+      extensionsRef.current = null;
     };
     // The editor owns its document after mount; initialDoc is only read once.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -330,6 +341,23 @@ export const ConsoleEditor = forwardRef<ConsoleEditorHandle, Props>(function Con
       });
       serverErrorsRef.current = { doc, diagnostics: added };
       v.dispatch(setDiagnostics(v.state, [...kept, ...added]));
+    },
+    snapshot: () => {
+      const v = viewRef.current;
+      return v ? { state: v.state, server: serverErrorsRef.current } : null;
+    },
+    restore: (snapshot) => {
+      const v = viewRef.current;
+      if (!v) return;
+      serverErrorsRef.current = snapshot.server;
+      v.setState(snapshot.state);
+    },
+    loadDoc: (doc) => {
+      const v = viewRef.current;
+      const extensions = extensionsRef.current;
+      if (!v || !extensions) return;
+      serverErrorsRef.current = null;
+      v.setState(EditorState.create({ doc, extensions }));
     },
     refreshVariables: () => viewRef.current?.dispatch({ effects: variablesChanged.of(null) }),
     focus: () => viewRef.current?.focus(),

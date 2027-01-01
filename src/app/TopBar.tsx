@@ -42,6 +42,9 @@ const ChevronDownIcon = () => (
 
 const SHORTCUTS: Array<[string, string[]]> = [
   ["Run request", ["⌘", "↩"]],
+  ["New tab", ["⌘", "T"]],
+  ["Close tab", ["⌘", "W"]],
+  ["Previous / next tab", ["⌘", "⇧", "[ ]"]],
   ["Stop running request", ["Esc"]],
   ["Format", ["⌘", "I"]],
   ["Save request", ["⌘", "S"]],

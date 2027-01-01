@@ -59,7 +59,7 @@ function setup(items = [write]) {
     },
     missing: [],
   }));
-  useRunStore.setState({ pending: { connection: prod, prepared, items, doc: null } });
+  useRunStore.setState({ pending: { connection: prod, prepared, items, doc: null, tabId: "" } });
   const editor = renderWithEditor(<ConfirmRunDialog />);
   return { editor, user: userEvent.setup() };
 }
