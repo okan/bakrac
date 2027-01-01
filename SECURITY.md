@@ -22,7 +22,7 @@ disclosure once a fix is ready.
 ## Security Architecture Notes
 
 - Connection passwords are stored in the macOS Keychain via `keyring`, not in plaintext configuration files.
-- Everything else the app remembers is kept unencrypted in its settings file (`state.json` in the app's data folder): connection addresses and usernames, the request history (method, path and body, not responses), saved queries, variables and the editor's text. Keep secrets out of requests and variables.
+- Everything else the app remembers is kept unencrypted in its settings file (`state.json` in the app's data folder): connection addresses and usernames, the request history (method, path and body, not responses), saved queries, variables and the console tabs. Keep secrets out of requests and variables.
 - Over plain `http://` a password travels unencrypted. The connection form says so when the address is on another machine; use `https://` wherever the cluster offers it.
 - The Tauri webview enforces a strict Content Security Policy configured in [src-tauri/tauri.conf.json](src-tauri/tauri.conf.json).
 - Updates come from this repository's GitHub releases and are installed only after their signature has been verified with the public key built into the app, and only when the user asks for it.

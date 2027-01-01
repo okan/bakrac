@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Console tabs, each with its own request text and last response. Tabs are named Untitled 1, Untitled 2, and so on.
+- Closing a console tab that still has text asks for confirmation first.
+- A table view of search hits, with the selected document shown below the table.
+- Download of the response body.
+
+### Fixed
+
+- Each console tab keeps its response view mounted, so switching tabs leaves the scroll position, JSON or table view, and selected hit as they were.
+
 ## [0.1.1] - 2026-12-24
 
 ### Added
