@@ -157,6 +157,35 @@ describe("ResponsePane", () => {
     expect(screen.getByText(/"price": 12/)).toBeTruthy();
   });
 
+  it("downloads the full response body", async () => {
+    const blocks = [
+      {
+        method: "GET",
+        path: "/orders/_search",
+        response: {
+          status: 200,
+          statusText: "OK",
+          contentType: "application/json",
+          body: json,
+          durationMs: 4,
+          sizeBytes: json.length,
+        },
+      },
+    ];
+    useTabsStore.setState({ resultsByTab: { [useTabsStore.getState().activeTabId]: blocks } });
+    const click = vi.fn();
+    const create = vi.spyOn(document, "createElement").mockImplementation((tag) => {
+      const el = document.createElementNS("http://www.w3.org/1999/xhtml", tag) as HTMLElement;
+      if (tag === "a") Object.assign(el, { click });
+      return el;
+    });
+    const user = userEvent.setup();
+    render(<ResponsePane />);
+    await user.click(screen.getByRole("button", { name: "Download" }));
+    expect(click).toHaveBeenCalled();
+    create.mockRestore();
+  });
+
   it("keeps the response scroll position when returning to a tab", async () => {
     const first = useTabsStore.getState().activeTabId;
     const second = useTabsStore.getState().addTab();

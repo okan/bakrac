@@ -13,6 +13,7 @@ vi.mock("@/platform/backend", () => ({
   onQuitRequested: async () => () => {},
   keychainSet: async () => {},
   keychainDelete: async () => {},
+  saveResponse: async () => false,
 }));
 const { default: App } = await import("./App");
 

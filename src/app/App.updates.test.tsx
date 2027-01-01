@@ -12,6 +12,7 @@ vi.mock("@/platform/backend", () => ({
   onQuitRequested: async () => () => {},
   keychainSet: async () => {},
   keychainDelete: async () => {},
+  saveResponse: async () => false,
 }));
 const findUpdate = vi.fn<() => Promise<AvailableUpdate | null>>();
 const restartApp = vi.fn<() => Promise<void>>();

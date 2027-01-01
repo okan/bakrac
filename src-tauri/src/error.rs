@@ -19,6 +19,8 @@ pub(crate) enum AppError {
     InvalidRequest(String),
     #[error("{0}")]
     Network(String),
+    #[error("Could not save the file: {0}")]
+    Save(String),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -32,6 +34,7 @@ pub(crate) enum ErrorKind {
     Keychain,
     InvalidRequest,
     Network,
+    Save,
 }
 
 #[derive(Serialize)]
@@ -51,6 +54,7 @@ impl AppError {
             Self::Keychain(_) => ErrorKind::Keychain,
             Self::InvalidRequest(_) => ErrorKind::InvalidRequest,
             Self::Network(_) => ErrorKind::Network,
+            Self::Save(_) => ErrorKind::Save,
         }
     }
 }

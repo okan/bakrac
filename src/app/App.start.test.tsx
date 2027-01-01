@@ -15,6 +15,7 @@ vi.mock("@/platform/backend", () => ({
   },
   keychainSet: async () => {},
   keychainDelete: async () => {},
+  saveResponse: async () => false,
 }));
 
 const ok = (body: unknown): EsResponse => ({

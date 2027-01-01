@@ -28,6 +28,7 @@ const KNOWN_KINDS: Record<ErrorKind, true> = {
   keychain: true,
   invalidRequest: true,
   network: true,
+  save: true,
 };
 const ERROR_KINDS: readonly string[] = Object.keys(KNOWN_KINDS);
 
@@ -109,6 +110,15 @@ export async function onQuitRequested(beforeQuit: () => Promise<void>): Promise<
         await invoke("quit_now");
       }
     })();
+  });
+}
+
+/** Opens a save dialog and writes `body`. Resolves to false when the user cancels. */
+export async function saveResponse(suggestedName: string, body: string): Promise<boolean> {
+  if (!isTauri) return false;
+  const { invoke } = await import("@tauri-apps/api/core");
+  return invoke<boolean>("save_response", { suggestedName, body }).catch((e: unknown) => {
+    throw toBackendError(e);
   });
 }
 

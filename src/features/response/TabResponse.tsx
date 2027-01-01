@@ -4,9 +4,11 @@ import { HitsTable } from "./HitsTable";
 import { formatBytes } from "@/core/text";
 import { renderBlocks } from "./output";
 import { hitsTableFromBody } from "./hits";
+import { downloadInBrowser, responseFileName } from "./download";
 import { notify } from "@/shared/notices";
 import { useRunStore } from "@/features/run";
 import { selectTabResults, useTabsStore } from "@/features/tabs";
+import { isTauri, saveResponse } from "@/platform/backend";
 import { PRETTY_LIMIT } from "./output";
 
 type ResponseView = "json" | "table";
@@ -42,6 +44,21 @@ export function TabResponse({ tabId, active }: { tabId: string; active: boolean 
     el.addEventListener("keydown", onKeyDown);
     return () => el.removeEventListener("keydown", onKeyDown);
   }, [active, showTable]);
+
+  const download = () => {
+    if (!output.text) return;
+    const name = responseFileName(blocks.length === 1 ? first?.path : undefined);
+    if (!isTauri) {
+      downloadInBrowser(name, output.text);
+      notify("Response downloaded");
+      return;
+    }
+    void saveResponse(name, output.text)
+      .then((saved) => {
+        if (saved) notify("Response downloaded");
+      })
+      .catch((e: unknown) => notify(e instanceof Error ? e.message : "Could not save the response"));
+  };
 
   return (
     <div
@@ -105,6 +122,9 @@ export function TabResponse({ tabId, active }: { tabId: string; active: boolean 
           onClick={() => void navigator.clipboard.writeText(output.text).then(() => notify("Response copied"))}
         >
           Copy
+        </button>
+        <button className="btn btn-sm" disabled={!output.text} onClick={download}>
+          Download
         </button>
       </div>
       <div className="output-area">

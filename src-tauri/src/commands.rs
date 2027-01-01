@@ -46,6 +46,45 @@ pub(crate) fn restart_now<R: Runtime>(app: AppHandle<R>) {
     app.request_restart();
 }
 
+/// Suggested names come from the frontend; keep them to a single file name.
+fn safe_file_name(name: &str) -> String {
+    let cleaned: String = name
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-') {
+                c
+            } else {
+                '-'
+            }
+        })
+        .collect();
+    let trimmed = cleaned.trim_matches('-');
+    if trimmed.is_empty() {
+        "response.json".into()
+    } else {
+        trimmed.into()
+    }
+}
+
+/// Asks where to save the response, then writes it. `false` means the dialog was cancelled.
+#[tauri::command]
+pub(crate) async fn save_response(suggested_name: String, body: String) -> Result<bool, AppError> {
+    let name = safe_file_name(&suggested_name);
+    let path = tauri::async_runtime::spawn_blocking(move || {
+        rfd::FileDialog::new()
+            .set_file_name(&name)
+            .add_filter("JSON", &["json"])
+            .save_file()
+    })
+    .await
+    .map_err(|e| AppError::Save(e.to_string()))?;
+    let Some(path) = path else {
+        return Ok(false);
+    };
+    std::fs::write(&path, body).map_err(|e| AppError::Save(e.to_string()))?;
+    Ok(true)
+}
+
 /// Opens the page of a release in the browser.
 #[tauri::command]
 pub(crate) fn open_release_notes(version: String) {
@@ -85,6 +124,17 @@ mod tests {
                 "/releases/tag/v1.0.0-beta.1"
             ))
         );
+    }
+
+    #[test]
+    fn keeps_a_suggested_file_name_to_one_path_segment() {
+        assert_eq!(
+            safe_file_name("orders-_search-20270101-210607.json"),
+            "orders-_search-20270101-210607.json"
+        );
+        assert_eq!(safe_file_name("../etc/passwd"), "..-etc-passwd");
+        assert_eq!(safe_file_name(""), "response.json");
+        assert_eq!(safe_file_name("///"), "response.json");
     }
 
     #[test]
