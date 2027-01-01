@@ -1,10 +1,15 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { OutputPanel, type OutputPanelHandle } from "./OutputPanel";
+import { HitsTable } from "./HitsTable";
 import { formatBytes } from "@/core/text";
 import { renderBlocks } from "./output";
+import { hitsTableFromBody } from "./hits";
 import { notify } from "@/shared/notices";
 import { useRunStore } from "@/features/run";
 import { selectTabResults, useTabsStore } from "@/features/tabs";
+import { PRETTY_LIMIT } from "./output";
+
+type ResponseView = "json" | "table";
 
 export function TabResponse({ tabId, active }: { tabId: string; active: boolean }) {
   const paneRef = useRef<HTMLDivElement>(null);
@@ -13,6 +18,14 @@ export function TabResponse({ tabId, active }: { tabId: string; active: boolean 
   const runningHere = useRunStore((s) => s.running && s.runningTabId === tabId);
   const output = useMemo(() => renderBlocks(blocks), [blocks]);
   const first = blocks[0];
+  const table = useMemo(() => {
+    if (blocks.length !== 1 || !first?.response) return null;
+    if (first.response.body.length > PRETTY_LIMIT) return null;
+    return hitsTableFromBody(first.response.body);
+  }, [blocks, first]);
+  const [view, setView] = useState<ResponseView>("json");
+  const showTable = view === "table" && table !== null;
+  const jsonActive = active && !showTable;
   const totalMs = blocks.reduce((a, b) => a + (b.response?.durationMs ?? 0), 0);
   const totalBytes = blocks.reduce((a, b) => a + (b.response?.sizeBytes ?? 0), 0);
 
@@ -23,12 +36,12 @@ export function TabResponse({ tabId, active }: { tabId: string; active: boolean 
       if (e.defaultPrevented) return;
       if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "f") {
         e.preventDefault();
-        outputRef.current?.openSearch();
+        if (!showTable) outputRef.current?.openSearch();
       }
     };
     el.addEventListener("keydown", onKeyDown);
     return () => el.removeEventListener("keydown", onKeyDown);
-  }, [active]);
+  }, [active, showTable]);
 
   return (
     <div
@@ -65,6 +78,26 @@ export function TabResponse({ tabId, active }: { tabId: string; active: boolean 
             <span className="meta">{formatBytes(totalBytes)}</span>
           </>
         )}
+        {table && (
+          <div className="view-toggle" role="group" aria-label="Response view">
+            <button
+              type="button"
+              className={`btn btn-sm${view === "json" ? " active" : ""}`}
+              aria-pressed={view === "json"}
+              onClick={() => setView("json")}
+            >
+              JSON
+            </button>
+            <button
+              type="button"
+              className={`btn btn-sm${view === "table" ? " active" : ""}`}
+              aria-pressed={view === "table"}
+              onClick={() => setView("table")}
+            >
+              Table
+            </button>
+          </div>
+        )}
         <div className="spacer" />
         <button
           className="btn btn-sm"
@@ -75,7 +108,20 @@ export function TabResponse({ tabId, active }: { tabId: string; active: boolean 
         </button>
       </div>
       <div className="output-area">
-        <OutputPanel ref={outputRef} text={output.display} plain={output.plain} active={active} onNotice={notify} />
+        <div className={`response-layer${showTable ? " inactive" : ""}`} aria-hidden={showTable} inert={showTable}>
+          <OutputPanel
+            ref={outputRef}
+            text={output.display}
+            plain={output.plain}
+            active={jsonActive}
+            onNotice={notify}
+          />
+        </div>
+        {table && (
+          <div className={`response-layer${showTable ? "" : " inactive"}`} aria-hidden={!showTable} inert={!showTable}>
+            <HitsTable table={table} />
+          </div>
+        )}
         {blocks.length === 0 && (
           <div className="empty">
             <div>Run a request to see the response here.</div>

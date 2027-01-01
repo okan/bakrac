@@ -130,6 +130,33 @@ describe("ResponsePane", () => {
     expect(await screen.findByPlaceholderText("Find")).toBeTruthy();
   });
 
+  it("shows search hits as a table and opens the selected document", async () => {
+    const body = JSON.stringify({
+      hits: { hits: [{ _index: "orders", _id: "1", _score: 1, _source: { price: 12 } }] },
+    });
+    const blocks = [
+      {
+        method: "GET",
+        path: "/orders/_search",
+        response: {
+          status: 200,
+          statusText: "OK",
+          contentType: "application/json",
+          body,
+          durationMs: 4,
+          sizeBytes: body.length,
+        },
+      },
+    ];
+    useTabsStore.setState({ resultsByTab: { [useTabsStore.getState().activeTabId]: blocks } });
+    const user = userEvent.setup();
+    render(<ResponsePane />);
+    await user.click(screen.getByRole("button", { name: "Table" }));
+    expect(screen.getByRole("columnheader", { name: "price" })).toBeTruthy();
+    expect(screen.getByRole("cell", { name: "12" })).toBeTruthy();
+    expect(screen.getByText(/"price": 12/)).toBeTruthy();
+  });
+
   it("keeps the response scroll position when returning to a tab", async () => {
     const first = useTabsStore.getState().activeTabId;
     const second = useTabsStore.getState().addTab();
