@@ -55,12 +55,11 @@ fn install_quit_item<R: Runtime>(app: &AppHandle<R>, menu: &Menu<R>) -> tauri::R
 /// ⌘W normally closes the window. With several console tabs the frontend closes
 /// the active tab instead, and only the last tab closes the window.
 fn install_close_item<R: Runtime>(app: &AppHandle<R>, menu: &Menu<R>) -> tauri::Result<()> {
+    // Both File and Window can contain Close. Only one needs the accelerator.
+    let mut shortcut = Some("CmdOrCtrl+W");
     for item in menu.items()? {
-        let MenuItemKind::Submenu(submenu) = item else {
-            continue;
-        };
-        if replace_close_in_submenu(app, &submenu)? {
-            return Ok(());
+        if let MenuItemKind::Submenu(submenu) = item {
+            replace_close_in_submenu(app, &submenu, &mut shortcut)?;
         }
     }
     Ok(())
@@ -69,30 +68,26 @@ fn install_close_item<R: Runtime>(app: &AppHandle<R>, menu: &Menu<R>) -> tauri::
 fn replace_close_in_submenu<R: Runtime>(
     app: &AppHandle<R>,
     submenu: &tauri::menu::Submenu<R>,
-) -> tauri::Result<bool> {
+    shortcut: &mut Option<&str>,
+) -> tauri::Result<()> {
     let items = submenu.items()?;
     for (index, item) in items.iter().enumerate() {
         match item {
-            MenuItemKind::Submenu(child) => {
-                if replace_close_in_submenu(app, child)? {
-                    return Ok(true);
-                }
-            }
+            MenuItemKind::Submenu(child) => replace_close_in_submenu(app, child, shortcut)?,
             MenuItemKind::Predefined(predefined) => {
                 let label = predefined.text()?;
-                if label.starts_with("Close") {
+                // Some platforms retain the mnemonic in "C&lose Window".
+                if label.replace('&', "").starts_with("Close") {
+                    let close =
+                        MenuItem::with_id(app, CLOSE_MENU_ID, label, true, shortcut.take())?;
                     submenu.remove_at(index)?;
-                    submenu.insert(
-                        &MenuItem::with_id(app, CLOSE_MENU_ID, label, true, Some("CmdOrCtrl+W"))?,
-                        index,
-                    )?;
-                    return Ok(true);
+                    submenu.insert(&close, index)?;
                 }
             }
             _ => {}
         }
     }
-    Ok(false)
+    Ok(())
 }
 
 fn request_quit<R: Runtime>(app: &AppHandle<R>) {

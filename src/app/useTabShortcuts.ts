@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { isTauri } from "@/platform/backend";
 import { useTabsStore } from "@/features/tabs";
+import { isModalOpen } from "./isModalOpen";
 
 async function closeWindow() {
   if (!isTauri) return;
@@ -25,30 +26,25 @@ function moveTab(dir: 1 | -1) {
   state.setActive(next.id);
 }
 
+function tabAction(e: KeyboardEvent): (() => void) | undefined {
+  if (e.defaultPrevented || e.isComposing || !(e.metaKey || e.ctrlKey) || e.altKey) return;
+  const key = e.key.toLowerCase();
+  if (!e.shiftKey) {
+    if (key === "t") return () => useTabsStore.getState().addTab();
+    if (key === "w") return closeActiveTab;
+    return;
+  }
+  if (e.code === "BracketLeft" || key === "{" || key === "[") return () => moveTab(-1);
+  if (e.code === "BracketRight" || key === "}" || key === "]") return () => moveTab(1);
+}
+
 export function useTabShortcuts() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
-      const key = e.key.toLowerCase();
-      if (!e.shiftKey && key === "t") {
-        e.preventDefault();
-        useTabsStore.getState().addTab();
-        return;
-      }
-      if (!e.shiftKey && key === "w") {
-        e.preventDefault();
-        closeActiveTab();
-        return;
-      }
-      if (e.shiftKey && (e.code === "BracketLeft" || key === "{" || key === "[")) {
-        e.preventDefault();
-        moveTab(-1);
-        return;
-      }
-      if (e.shiftKey && (e.code === "BracketRight" || key === "}" || key === "]")) {
-        e.preventDefault();
-        moveTab(1);
-      }
+      const action = tabAction(e);
+      if (!action) return;
+      e.preventDefault();
+      if (!isModalOpen()) action();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -58,12 +54,14 @@ export function useTabShortcuts() {
     if (!isTauri) return;
     let disposed = false;
     let unlisten: (() => void) | undefined;
-    void import("@tauri-apps/api/event").then(({ listen }) =>
-      listen("bakrac://close-requested", () => closeActiveTab()).then((fn) => {
-        if (disposed) fn();
-        else unlisten = fn;
-      }),
-    );
+    void import("@tauri-apps/api/event").then(async ({ listen }) => {
+      if (disposed) return;
+      const stop = await listen("bakrac://close-requested", () => {
+        if (!disposed && !isModalOpen()) closeActiveTab();
+      });
+      if (disposed) stop();
+      else unlisten = stop;
+    });
     return () => {
       disposed = true;
       unlisten?.();

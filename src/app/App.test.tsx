@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { EditorView } from "@codemirror/view";
 import { redo, undo } from "@codemirror/commands";
@@ -135,6 +135,66 @@ describe("App", () => {
     );
     return calls;
   }
+
+  it("keeps focus in Save when Cmd+T is pressed and restores the shortcut after Escape", async () => {
+    connect("GET /orders");
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole("button", { name: "Save" }));
+    const name = screen.getByRole("textbox", { name: "Name" });
+    fireEvent.keyDown(name, { key: "Escape", isComposing: true });
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    fireEvent.keyDown(name, { key: "t", metaKey: true });
+    expect(document.activeElement).toBe(name);
+    expect(useTabsStore.getState().editorTabs).toHaveLength(1);
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.keyDown((await consoleView()).contentDOM, { key: "t", metaKey: true });
+    expect(useTabsStore.getState().editorTabs).toHaveLength(2);
+  });
+
+  it("does not open a second confirmation over a pending production write", async () => {
+    connect("DELETE /orders");
+    localStorage.setItem(
+      "bakrac:connections",
+      JSON.stringify([{ id: "c1", name: "Prod", url: "http://es:9200", authType: "none", environment: "production" }]),
+    );
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByText(/local-dev/);
+    await user.click(screen.getByRole("button", { name: "New tab" }));
+    await user.click(screen.getByRole("tab", { name: "Untitled 1" }));
+    await user.click(screen.getByRole("button", { name: /Run/ }));
+    const input = screen.getByLabelText(/to confirm/);
+    fireEvent.keyDown(input, { key: "w", metaKey: true });
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    expect(useTabsStore.getState().pendingCloseId).toBeNull();
+    expect(document.activeElement).toBe(input);
+    await user.keyboard("{Escape}");
+    expect(useRunStore.getState().pending).toBeNull();
+    expect(esRequest).not.toHaveBeenCalledWith(expect.objectContaining({ method: "DELETE" }));
+  });
+
+  it("uses Escape to cancel a rename or close dialog without stopping a running request", async () => {
+    connect("GET /orders/_search");
+    const calls = hangOn("/orders/_search");
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByText(/local-dev/);
+    await user.click(screen.getByRole("button", { name: /Run/ }));
+    await user.dblClick(screen.getByRole("tab", { name: "Untitled 1" }));
+    await user.type(screen.getByRole("textbox", { name: "Tab name" }), "Draft{Escape}");
+    expect(screen.getByRole("tab", { name: "Untitled 1" })).toBeTruthy();
+    expect(calls[0].signal?.aborted).toBe(false);
+    await user.click(screen.getByRole("button", { name: "New tab" }));
+    await user.click(screen.getByRole("button", { name: "Close Untitled 1" }));
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(calls[0].signal?.aborted).toBe(false);
+    await user.keyboard("{Escape}");
+    expect(calls[0].signal?.aborted).toBe(true);
+    await waitFor(() => expect(useRunStore.getState().running).toBe(false));
+  });
 
   it("stops a batch with the Stop button and cancels what it left running on the cluster", async () => {
     connect("POST /orders/_delete_by_query\n{}\n\nGET /orders/_count");

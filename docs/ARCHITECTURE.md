@@ -76,16 +76,30 @@ State lives in Zustand stores. The features `connections`, `history`, `run`,
 | `overlays` (`useOverlayStore`)        | which dialog or drawer is open, the drawer tab, the save draft                                                 | none                                           |
 | notices (`useNoticeStore`, `shared/`) | the current toast message                                                                                      | none                                           |
 
-Tab text lives in the tabs store. `src/app/editorSaver.ts` writes `editorTabs`
-and `activeTabId` after a short pause, and `src/app/useFlushOnExit.ts` flushes
-them when the window is hidden or closed. An older `editorContent` value is
-read once and becomes the first tab. Unnamed tabs are shown as Untitled 1,
-Untitled 2, and so on, even after a request is written or run. Closing a tab
-whose text is not blank waits for confirmation in `ConfirmCloseDialog`. Each tab's last
-response stays in memory only. `ResponsePane` keeps a response view mounted
-for every tab, so switching
-tabs leaves that tab's JSON or table view, scroll position, and selected hit
-as they were.
+Tab text lives in the tabs store. On startup, `hydrateTabs` restores the tabs
+and active id, falling back to the legacy `editorContent` for the first tab.
+Only subsequent edits and tab changes schedule writes in `src/app/editorSaver.ts`.
+The saver serializes writes after a short delay. When the window is hidden
+or closed, `src/app/useFlushOnExit.ts` flushes pending changes, including any
+write already in progress.
+
+The editor keeps the cursor, undo history and diagnostics of inactive tabs
+in memory. Closing a tab with text or a running request requires confirmation.
+Closing it drops its editor session and response, requests cancellation of any
+running work and prevents late results from recreating the tab's state.
+
+Both native Close menu items send `bakrac://close-requested` to the shell.
+With multiple tabs, Close targets the active tab. With one tab, it closes
+the window. The shell checks `isModalOpen()` when it receives a tab command
+or Escape. Dialogs and the requests drawer take precedence over tab shortcuts
+and stopping a request.
+
+`ResponsePane` preserves each tab's view, scroll position and selected hit.
+`renderBlocks` extracts hits when parsing the response for display. Only the
+visible table builds rows, with up to 100 hits per page, 50 source fields
+plus metadata, and 256 characters per cell. The detail pane shows the full
+selected hit. Download uses the original response text, preserving whitespace
+and large integers. Batch downloads include a heading per request.
 
 Persistence goes through `persisted(store, defaults, sanitize?)` in
 `src/platform/persist.ts`. Persisted fields are named exactly like their
@@ -120,9 +134,9 @@ hydrates every persisted store before the first render.
    `ErrorPayload` with a kind and a message. `backend.ts` turns it into a
    `BackendError`.
 7. `execute.ts` puts the response or the error into an `OutputBlock`. The run
-   store keeps the blocks of the current run, the tabs store keeps each tab's
-   last blocks, `history` records what was sent, and `src/features/response/`
-   renders the active tab's blocks.
+   store releases its blocks and diagnostics when the run ends. The tabs store
+   keeps the last blocks for each open tab in memory, `history` records what
+   was sent, and `src/features/response/` renders the active tab's blocks.
 
 Stopping goes the other way: `stop` aborts the signal, `backend.ts` invokes
 `es_cancel`, and `execute.ts` cancels the cluster tasks of the request.
