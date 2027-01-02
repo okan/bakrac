@@ -34,9 +34,15 @@ const history = () => useHistoryStore.getState().history;
 const start = (reqs: ParsedRequest[], doc: Text | null = null) => run().start(reqs, doc);
 const activate = (c: Connection) => useConnectionsStore.setState({ connections: [c], activeConnectionId: c.id });
 
+// Observe the last delivery before the run store releases its references.
+let completed: ReturnType<typeof run>;
 beforeEach(() => {
+  completed = run();
   esRequest.mockReset();
   esRequest.mockImplementation(() => Promise.resolve(response(200)));
+  return useRunStore.subscribe((state, prev) => {
+    if (prev.running && !state.running) completed = prev;
+  });
 });
 
 describe("run store", () => {
@@ -44,7 +50,7 @@ describe("run store", () => {
     activate(local);
     expect(start([get("/a", 1), get("/b", 3)])).toBe("started");
     await vi.waitFor(() => expect(run().running).toBe(false));
-    expect(run().blocks.map((b) => b.path)).toEqual(["/a", "/b"]);
+    expect(completed.blocks.map((b) => b.path)).toEqual(["/a", "/b"]);
     expect(history().map((h) => h.path)).toEqual(["/b", "/a"]);
   });
 
@@ -54,7 +60,8 @@ describe("run store", () => {
     expect(esRequest).not.toHaveBeenCalledWith(expect.objectContaining({ method: "DELETE" }));
     expect(run().pending?.items).toHaveLength(1);
     run().confirm();
-    await vi.waitFor(() => expect(run().blocks).toHaveLength(1));
+    await vi.waitFor(() => expect(run().running).toBe(false));
+    expect(completed.blocks).toHaveLength(1);
     expect(run().pending).toBeNull();
   });
 
@@ -85,7 +92,7 @@ describe("run store", () => {
     activate(local);
     start([get("/${idx}/_search")]);
     await vi.waitFor(() => expect(run().running).toBe(false));
-    expect(run().blocks[0]?.error).toBe("Not sent: undefined variable ${idx}");
+    expect(completed.blocks[0]?.error).toBe("Not sent: undefined variable ${idx}");
     expect(esRequest).not.toHaveBeenCalledWith(expect.objectContaining({ path: expect.stringContaining("_search") }));
   });
 
@@ -94,7 +101,7 @@ describe("run store", () => {
     useVariablesStore.setState({ variables: [{ id: "v1", name: "idx", value: "orders" }] });
     start([get("/${idx}/_search")]);
     await vi.waitFor(() => expect(run().running).toBe(false));
-    expect(run().blocks[0]?.path).toBe("/orders/_search");
+    expect(completed.blocks[0]?.path).toBe("/orders/_search");
   });
 
   it("stops the running request and does not send the ones after it", async () => {
@@ -108,8 +115,8 @@ describe("run store", () => {
     await vi.waitFor(() => expect(esRequest).toHaveBeenCalledWith(expect.objectContaining({ path: "/slow" })));
     run().stop();
     await vi.waitFor(() => expect(run().running).toBe(false));
-    expect(run().blocks[0]?.stopped).toBe(true);
-    expect(run().blocks[1]?.error).toBe("Not sent: an earlier request was stopped");
+    expect(completed.blocks[0]?.stopped).toBe(true);
+    expect(completed.blocks[1]?.error).toBe("Not sent: an earlier request was stopped");
     expect(esRequest).not.toHaveBeenCalledWith(expect.objectContaining({ path: "/next" }));
   });
 
@@ -159,9 +166,9 @@ describe("run store", () => {
     const r = get("/a/_search");
     start([r], doc);
     await vi.waitFor(() => expect(run().running).toBe(false));
-    expect(run().serverErrors?.doc).toBe(doc);
-    expect(run().serverErrors?.errors[0]?.request.path).toBe("/a/_search");
-    expect(run().serverErrors?.errors[0]?.location).toBeDefined();
+    expect(completed.serverErrors?.doc).toBe(doc);
+    expect(completed.serverErrors?.errors[0]?.request.path).toBe("/a/_search");
+    expect(completed.serverErrors?.errors[0]?.location).toBeDefined();
   });
 
   it("clears the marked errors after a batch that had none", async () => {
@@ -169,6 +176,6 @@ describe("run store", () => {
     const doc = Text.of(["GET /a"]);
     start([get("/a")], doc);
     await vi.waitFor(() => expect(run().running).toBe(false));
-    expect(run().serverErrors).toEqual({ errors: [], doc, tabId: "" });
+    expect(completed.serverErrors).toEqual({ errors: [], doc, tabId: "" });
   });
 });

@@ -22,17 +22,19 @@ interface PendingRun {
   tabId: string;
 }
 
+export interface RunDiagnostics {
+  errors: Array<{ request: ParsedRequest; location: ServerErrorLocation }>;
+  doc: Text;
+  tabId: string;
+}
+
 interface RunState {
   blocks: OutputBlock[];
   running: boolean;
-  /** Tab that started the current or last run; results belong to it. */
+  /** Tab that started the current run. */
   runningTabId: string | null;
   pending: PendingRun | null;
-  serverErrors: {
-    errors: Array<{ request: ParsedRequest; location: ServerErrorLocation }>;
-    doc: Text;
-    tabId: string;
-  } | null;
+  serverErrors: RunDiagnostics | null;
   start: (reqs: ParsedRequest[], doc: Text | null, tabId?: string) => StartResult;
   confirm: () => void;
   cancel: () => void;
@@ -83,7 +85,7 @@ async function execute(conn: Connection, prepared: PreparedRequest[], doc: Text 
   controller = own;
   const results: OutputBlock[] = [];
   const entries: HistoryEntry[] = [];
-  const errors: Array<{ request: ParsedRequest; location: ServerErrorLocation }> = [];
+  const errors: RunDiagnostics["errors"] = [];
   let touchedIndices = false;
   for (const p of prepared) {
     const { block, entry } = await sendPrepared(conn, p, own.signal, useSettingsStore.getState().requestTimeoutMs);
@@ -99,7 +101,8 @@ async function execute(conn: Connection, prepared: PreparedRequest[], doc: Text 
   controller = null;
   run.setState({ serverErrors: doc ? { errors, doc, tabId } : null });
   useHistoryStore.getState().push(entries.reverse());
-  run.setState({ running: false, runningTabId: null });
+  // Subscribers have handed the results to the tab and its editor.
+  run.setState({ running: false, runningTabId: null, blocks: [], serverErrors: null });
   if (touchedIndices) {
     const connections = useConnectionsStore.getState();
     connections.clearFields();

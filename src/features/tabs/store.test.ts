@@ -9,6 +9,17 @@ beforeEach(() => {
 });
 
 describe("tabs store", () => {
+  it("ignores unchanged content and late updates to a closed tab", () => {
+    const closed = tabs().addTab();
+    tabs().closeTab(closed);
+    const before = tabs();
+    tabs().setContent(before.activeTabId, before.editorTabs[0].content);
+    tabs().setContent(closed, "GET /old");
+    tabs().setResults(closed, [{ method: "GET", path: "/old", error: "Stopped." }]);
+    expect(tabs().resultsByTab[closed]).toBeUndefined();
+    expect(tabs()).toBe(before);
+  });
+
   it("adds, selects, renames and closes tabs", () => {
     const first = tabs().activeTabId;
     const second = tabs().addTab();

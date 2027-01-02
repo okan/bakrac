@@ -9,6 +9,6 @@ export {
   selectTabResults,
   useTabsStore,
 } from "./store";
-export { clearSessions, dropSession, saveSession, takeSession } from "./sessions";
+export { clearSessions, dropSession, queueSessionErrors, saveSession, takeSession } from "./sessions";
 export type { EditorSession } from "./sessions";
 export type { EditorTab } from "./types";

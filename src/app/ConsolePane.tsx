@@ -1,11 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import type { Text } from "@codemirror/state";
-import { ConsoleEditor, useEditorHandle, type ServerErrorLocation } from "@/features/editor";
+import { useEffect, useMemo, useRef } from "react";
+import { ConsoleEditor, useEditorHandle } from "@/features/editor";
 import { toCurl, prepareRequests, useRunStore } from "@/features/run";
 import { resolveValues, useVariablesStore } from "@/features/variables";
 import { notify } from "@/shared/notices";
 import { selectActive, useConnectionsStore } from "@/features/connections";
-import { saveSession, selectActiveTab, TabBar, takeSession, useTabsStore } from "@/features/tabs";
+import { queueSessionErrors, saveSession, selectActiveTab, TabBar, takeSession, useTabsStore } from "@/features/tabs";
 import type { ParsedRequest } from "@/core/parser";
 import { useOverlayStore } from "./overlays";
 import { saveActiveTabContent } from "./editorSaver";
@@ -21,10 +20,6 @@ export function ConsolePane() {
   const variableValues = useMemo(() => resolveValues(variables, activeId), [variables, activeId]);
   const activeTab = useTabsStore(selectActiveTab);
   const shownTabId = useRef(activeTab.id);
-  const pendingErrors = useRef(
-    new Map<string, { errors: Array<{ request: ParsedRequest; location: ServerErrorLocation }>; doc: Text }>(),
-  );
-  const [initialDoc] = useState(() => selectActiveTab(useTabsStore.getState()).content);
 
   useEffect(() => {
     editorRef.current?.refreshVariables();
@@ -34,21 +29,17 @@ export function ConsolePane() {
     if (shownTabId.current === activeTab.id) return;
     const editor = editorRef.current;
     if (!editor) return;
-    const previous = editor.snapshot();
-    if (previous) {
-      saveSession(shownTabId.current, previous);
-      useTabsStore.getState().setContent(shownTabId.current, previous.state.doc.toString());
+    const previousId = shownTabId.current;
+    if (useTabsStore.getState().editorTabs.some((tab) => tab.id === previousId)) {
+      const previous = editor.snapshot();
+      if (previous) saveSession(previousId, previous);
     }
     const cached = takeSession(activeTab.id);
     if (cached) editor.restore(cached);
     else editor.loadDoc(activeTab.content);
     shownTabId.current = activeTab.id;
-    const pending = pendingErrors.current.get(activeTab.id);
-    const doc = editor.currentDoc();
-    if (pending && doc) {
-      editor.showServerErrors(pending.errors, pending.doc);
-      pendingErrors.current.delete(activeTab.id);
-    }
+    const pending = cached?.pendingErrors;
+    if (pending) editor.showServerErrors(pending.errors, pending.doc);
     editor.focus();
   }, [activeTab.id, activeTab.content, editorRef]);
 
@@ -57,11 +48,11 @@ export function ConsolePane() {
       useRunStore.subscribe((s, prev) => {
         if (!s.serverErrors || s.serverErrors === prev.serverErrors) return;
         const { errors, doc, tabId } = s.serverErrors;
-        if (tabId === useTabsStore.getState().activeTabId) {
+        if (tabId === shownTabId.current) {
           editorRef.current?.showServerErrors(errors, doc);
           return;
         }
-        pendingErrors.current.set(tabId, { errors, doc });
+        queueSessionErrors(s.serverErrors);
       }),
     [editorRef],
   );
@@ -133,7 +124,7 @@ export function ConsolePane() {
       </div>
       <ConsoleEditor
         ref={editorRef}
-        initialDoc={initialDoc}
+        initialDoc={activeTab.content}
         onChange={saveActiveTabContent}
         onRun={runRequests}
         onSave={openSave}

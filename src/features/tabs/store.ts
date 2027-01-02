@@ -1,10 +1,10 @@
 import { create } from "zustand";
 import { readKey, saveKey } from "@/platform/storage";
-import type { OutputBlock } from "@/features/run";
+import { useRunStore, type OutputBlock } from "@/features/run";
 import { tabHasContent } from "./content";
 import { DEFAULT_EDITOR_CONTENT, UNTITLED_TAB } from "./defaults";
 import { sanitizeActiveTabId, sanitizeTabs } from "./sanitize";
-import { dropSession } from "./sessions";
+import { clearSessions, dropSession } from "./sessions";
 import type { EditorTab, TabResults } from "./types";
 
 interface TabsState {
@@ -49,18 +49,24 @@ export const useTabsStore = create<TabsState>()((set, get) => ({
   resultsByTab: {},
   pendingCloseId: null,
 
-  hydrateFrom: (editorTabs, activeTabId) =>
-    set({ hydrated: true, editorTabs, activeTabId, resultsByTab: {}, pendingCloseId: null }),
+  hydrateFrom: (editorTabs, activeTabId) => {
+    clearSessions();
+    set({ hydrated: true, editorTabs, activeTabId, resultsByTab: {}, pendingCloseId: null });
+  },
 
   setActive: (id) => {
     if (!get().editorTabs.some((tab) => tab.id === id)) return;
     set({ activeTabId: id });
   },
 
-  setContent: (id, content) =>
-    set((s) => ({
-      editorTabs: s.editorTabs.map((tab) => (tab.id === id ? { ...tab, content } : tab)),
-    })),
+  setContent: (id, content) => {
+    const { editorTabs } = get();
+    const index = editorTabs.findIndex((tab) => tab.id === id);
+    if (index < 0 || editorTabs[index].content === content) return;
+    const next = [...editorTabs];
+    next[index] = { ...editorTabs[index], content };
+    set({ editorTabs: next });
+  },
 
   addTab: () => {
     const tab = newTab("");
@@ -73,7 +79,7 @@ export const useTabsStore = create<TabsState>()((set, get) => ({
     if (pendingCloseId || editorTabs.length < 2) return;
     const tab = editorTabs.find((item) => item.id === id);
     if (!tab) return;
-    if (tabHasContent(tab.content)) {
+    if (tabHasContent(tab.content) || useRunStore.getState().runningTabId === id) {
       set({ pendingCloseId: id });
       return;
     }
@@ -98,6 +104,9 @@ export const useTabsStore = create<TabsState>()((set, get) => ({
     const fallback = next[Math.min(index, next.length - 1)];
     const rest = { ...resultsByTab };
     delete rest[id];
+    const run = useRunStore.getState();
+    if (run.runningTabId === id) run.stop();
+    if (run.pending?.tabId === id) run.cancel();
     dropSession(id);
     set({
       editorTabs: next,
@@ -116,7 +125,11 @@ export const useTabsStore = create<TabsState>()((set, get) => ({
     }));
   },
 
-  setResults: (id, blocks) => set((s) => ({ resultsByTab: { ...s.resultsByTab, [id]: blocks } })),
+  setResults: (id, blocks) => {
+    const { editorTabs, resultsByTab } = get();
+    if (!editorTabs.some((tab) => tab.id === id)) return;
+    set({ resultsByTab: { ...resultsByTab, [id]: blocks } });
+  },
 }));
 
 export async function hydrateTabs() {
