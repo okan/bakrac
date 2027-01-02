@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { parseJsonValue } from "@/core/jsonValue";
 import { hitColumns, hitRows, searchHits } from "./hits";
 
 describe("search hits", () => {
@@ -32,6 +33,12 @@ describe("search hits", () => {
     }
     expect(row.document).toBe(hits[0]);
     expect(hits[0]._source.nested.text).toBe(text);
+  });
+
+  it("shows unsafe integers with their original digits", () => {
+    const hits = [parseJsonValue('{"_id":"1","_source":{"id":9223372036854775807}}')!.value];
+    const { columns } = hitColumns(hits);
+    expect(hitRows(hits, columns, 0)[0].cells).toContain("9223372036854775807");
   });
 
   it("only formats visible cells and ignores duplicate metadata names", () => {

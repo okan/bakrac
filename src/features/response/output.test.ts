@@ -19,6 +19,13 @@ describe("renderBlocks", () => {
     expect(cat).toMatchObject({ plain: true, truncated: false });
   });
 
+  it("keeps integers that JSON.parse would round", () => {
+    const out = renderBlocks([{ method: "GET", path: "/", response: res('{"id":9223372036854775807}') }]);
+    expect(out.text).toBe('{\n  "id": 9223372036854775807\n}');
+    expect(out.display).toContain("9223372036854775807");
+    expect(out.display).not.toContain("9223372036854776000");
+  });
+
   it("offers a table only for a single hits response, including after a batch", () => {
     const search = { method: "GET", path: "/_search", response: res('{"hits":{"hits":[]}}') };
     const other = { method: "GET", path: "/", response: res("not json") };

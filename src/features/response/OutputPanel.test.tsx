@@ -240,6 +240,31 @@ describe("ResponsePane", () => {
     expect(screen.getByText(/"price": 12/)).toBeTruthy();
   });
 
+  it("shows unsafe integers in the table and the selected document", async () => {
+    const body = '{"hits":{"hits":[{"_index":"orders","_id":"1","_source":{"id":9223372036854775807}}]}}';
+    const tabs = useTabsStore.getState();
+    tabs.setResults(tabs.activeTabId, [
+      {
+        method: "GET",
+        path: "/orders/_search",
+        response: {
+          status: 200,
+          statusText: "OK",
+          contentType: "application/json",
+          body,
+          durationMs: 4,
+          sizeBytes: body.length,
+        },
+      },
+    ]);
+    const user = userEvent.setup();
+    render(<ResponsePane />);
+    await user.click(screen.getByRole("button", { name: "Table" }));
+    expect(screen.getByRole("cell", { name: "9223372036854775807" })).toBeTruthy();
+    expect(document.querySelector(".hit-detail pre")?.textContent).toContain("9223372036854775807");
+    expect(document.querySelector(".hit-detail pre")?.textContent).not.toContain("9223372036854776000");
+  });
+
   it("selects a hit row with the keyboard", async () => {
     setHits([
       { _index: "orders", _id: "1", _source: { price: 12 } },

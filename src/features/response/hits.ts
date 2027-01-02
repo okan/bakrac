@@ -1,3 +1,5 @@
+import { JsonNumber, stringifyJson } from "@/core/jsonValue";
+
 export const PAGE_SIZE = 100;
 export const MAX_SOURCE_COLUMNS = 50;
 const CELL_LIMIT = 256;
@@ -31,7 +33,7 @@ export function hitColumns(hits: unknown[]) {
 
 function preview(value: unknown): string {
   if (value === undefined) return "";
-  const text = typeof value === "string" ? value : JSON.stringify(value);
+  const text = typeof value === "string" ? value : value instanceof JsonNumber ? value.raw : stringifyJson(value);
   return text.length > CELL_LIMIT ? text.slice(0, CELL_LIMIT - 1) + "…" : text;
 }
 

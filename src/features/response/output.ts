@@ -1,4 +1,5 @@
 import { searchHits } from "./hits";
+import { parseJsonValue, stringifyJson } from "@/core/jsonValue";
 import { formatBytes } from "@/core/text";
 import type { OutputBlock } from "@/features/run";
 
@@ -96,13 +97,21 @@ function renderBody(b: OutputBlock, single: boolean): RenderedBody {
       // Too large to parse: keep the raw body for Copy and indent only the visible start.
       rendered = { body: r.body, display: indentJsonText(r.body.slice(0, DISPLAY_LIMIT)), plain: true, partial: true };
     } else {
-      try {
-        const parsed: unknown = JSON.parse(r.body);
-        const pretty = JSON.stringify(parsed, null, 2);
-        const hits = single ? searchHits(parsed) : undefined;
+      const lossless = parseJsonValue(r.body);
+      if (lossless) {
+        const pretty = stringifyJson(lossless.value, 2);
+        const hits = single ? searchHits(lossless.value) : undefined;
         rendered = { body: pretty, display: pretty, plain: false, partial: false, hits };
-      } catch {
-        rendered = { body: r.body, display: r.body, plain: false, partial: false };
+      } else {
+        try {
+          // parseJson stops at a depth JSON.parse still accepts.
+          const parsed: unknown = JSON.parse(r.body);
+          const pretty = JSON.stringify(parsed, null, 2);
+          const hits = single ? searchHits(parsed) : undefined;
+          rendered = { body: pretty, display: pretty, plain: false, partial: false, hits };
+        } catch {
+          rendered = { body: r.body, display: r.body, plain: false, partial: false };
+        }
       }
     }
   }

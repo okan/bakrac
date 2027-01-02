@@ -1,4 +1,5 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { stringifyJson } from "@/core/jsonValue";
 import { hitColumns, hitRows, MAX_SOURCE_COLUMNS, PAGE_SIZE } from "./hits";
 
 interface Props {
@@ -148,7 +149,7 @@ export const HitsTable = memo(function HitsTable({ hits, visible }: Props) {
           <div className="hit-detail-title">
             {row.cells[0]}/{row.cells[1]}
           </div>
-          <pre>{JSON.stringify(row.document, null, 2)}</pre>
+          <pre>{stringifyJson(row.document, 2)}</pre>
         </div>
       )}
     </div>
