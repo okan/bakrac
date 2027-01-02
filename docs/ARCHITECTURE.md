@@ -31,7 +31,7 @@ imports them all.
 ## Features
 
 Each folder in `src/features/` is one feature: `connections`, `editor`,
-`history`, `response`, `run`, `saved`, `settings`, `updates`, `variables`.
+`history`, `response`, `run`, `saved`, `settings`, `tabs`, `updates`, `variables`.
 Its public surface is its `index.ts`. Other code imports a feature only through that
 file, and a feature imports its own files with relative paths.
 
@@ -44,9 +44,10 @@ A feature may import another feature only in these directions:
 | `variables`   | `connections`                                               |
 | `editor`      | `connections`                                               |
 | `run`         | `editor`, `connections`, `variables`, `settings`, `history` |
-| `response`    | `run`                                                       |
+| `response`    | `run`, `tabs`                                               |
 | `saved`       | none                                                        |
 | `settings`    | none                                                        |
+| `tabs`        | `run`                                                       |
 | `updates`     | none                                                        |
 
 Everything else is forbidden, which also rules out import cycles between
@@ -57,26 +58,48 @@ through `pnpm lint`; the two tables at the top of `eslint.config.js`
 ## Where state lives
 
 State lives in Zustand stores. The features `connections`, `history`, `run`,
-`saved`, `settings`, `updates` and `variables` each have one, in
+`saved`, `settings`, `tabs`, `updates` and `variables` each have one, in
 `src/features/<name>/store.ts`; `editor` and `response` have none.
 `src/app/overlays.ts` holds which dialog or drawer is open, and
 `src/shared/notices.ts` holds the toast message.
 
-| Store                                 | State                                                                            | Persisted keys                                 |
-| ------------------------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------- |
-| `connections` (`useConnectionsStore`) | connection list, active id, connection status, index names                       | `connections`, `activeConnectionId`            |
-| `variables` (`useVariablesStore`)     | variable list                                                                    | `variables`                                    |
-| `saved` (`useSavedStore`)             | saved requests                                                                   | `savedQueries`                                 |
-| `history` (`useHistoryStore`)         | history entries, capped at 500                                                   | `history`                                      |
-| `settings` (`useSettingsStore`)       | theme, request timeout, whether to look for updates at start                     | `theme`, `requestTimeoutMs`, `checkForUpdates` |
-| `updates` (`useUpdatesStore`)         | what the last check found and how far an install is                              | none                                           |
-| `run` (`useRunStore`)                 | output blocks, running flag, batch awaiting confirmation, server error locations | none                                           |
-| `overlays` (`useOverlayStore`)        | which dialog or drawer is open, the drawer tab, the save draft                   | none                                           |
-| notices (`useNoticeStore`, `shared/`) | the current toast message                                                        | none                                           |
+| Store                                 | State                                                                                                          | Persisted keys                                 |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| `connections` (`useConnectionsStore`) | connection list, active id, connection status, index names                                                     | `connections`, `activeConnectionId`            |
+| `variables` (`useVariablesStore`)     | variable list                                                                                                  | `variables`                                    |
+| `saved` (`useSavedStore`)             | saved requests                                                                                                 | `savedQueries`                                 |
+| `history` (`useHistoryStore`)         | history entries, capped at 500                                                                                 | `history`                                      |
+| `settings` (`useSettingsStore`)       | theme, request timeout, whether to look for updates at start                                                   | `theme`, `requestTimeoutMs`, `checkForUpdates` |
+| `updates` (`useUpdatesStore`)         | what the last check found and how far an install is                                                            | none                                           |
+| `tabs` (`useTabsStore`)               | console tabs, the active tab, each tab's last response, and a tab waiting to be closed                         | `editorTabs`, `activeTabId`                    |
+| `run` (`useRunStore`)                 | output blocks, running flag, the tab that started the run, batch awaiting confirmation, server error locations | none                                           |
+| `overlays` (`useOverlayStore`)        | which dialog or drawer is open, the drawer tab, the save draft                                                 | none                                           |
+| notices (`useNoticeStore`, `shared/`) | the current toast message                                                                                      | none                                           |
 
-The editor text is not in a store. `ConsolePane.tsx` saves it under the key
-`editorContent` with `makeDebouncedSaver` from `src/platform/storage.ts`, and
-`src/app/useFlushOnExit.ts` flushes it when the window is hidden or closed.
+Tab text lives in the tabs store. On startup, `hydrateTabs` restores the tabs
+and active id, falling back to the legacy `editorContent` for the first tab.
+Only subsequent edits and tab changes schedule writes in `src/app/editorSaver.ts`.
+The saver serializes writes after a short delay. When the window is hidden
+or closed, `src/app/useFlushOnExit.ts` flushes pending changes, including any
+write already in progress.
+
+The editor keeps the cursor, undo history and diagnostics of inactive tabs
+in memory. Closing a tab with text or a running request requires confirmation.
+Closing it drops its editor session and response, requests cancellation of any
+running work and prevents late results from recreating the tab's state.
+
+Both native Close menu items send `bakrac://close-requested` to the shell.
+With multiple tabs, Close targets the active tab. With one tab, it closes
+the window. The shell checks `isModalOpen()` when it receives a tab command
+or Escape. Dialogs and the requests drawer take precedence over tab shortcuts
+and stopping a request.
+
+`ResponsePane` preserves each tab's view, scroll position and selected hit.
+`renderBlocks` extracts hits when parsing the response for display. Only the
+visible table builds rows, with up to 100 hits per page, 50 source fields
+plus metadata, and 256 characters per cell. The detail pane shows the full
+selected hit. Download uses the original response text, preserving whitespace
+and large integers. Batch downloads include a heading per request.
 
 Persistence goes through `persisted(store, defaults, sanitize?)` in
 `src/platform/persist.ts`. Persisted fields are named exactly like their
@@ -92,7 +115,7 @@ hydrates every persisted store before the first render.
 
 1. In `src/app/ConsolePane.tsx` the editor (`src/features/editor/`) reports
    the requests to run, from `Cmd+Enter` or the Run button, and the pane calls
-   `useRunStore.getState().start(...)`.
+   `useRunStore.getState().start(...)` with the active tab.
 2. `start` in `src/features/run/store.ts` takes the active connection,
    resolves variables and builds the requests with `prepareRequests`
    (`run.ts`). On a production connection, write requests wait in `pending`
@@ -111,8 +134,9 @@ hydrates every persisted store before the first render.
    `ErrorPayload` with a kind and a message. `backend.ts` turns it into a
    `BackendError`.
 7. `execute.ts` puts the response or the error into an `OutputBlock`. The run
-   store keeps the blocks, `history` records what was sent, and
-   `src/features/response/` renders the blocks.
+   store releases its blocks and diagnostics when the run ends. The tabs store
+   keeps the last blocks for each open tab in memory, `history` records what
+   was sent, and `src/features/response/` renders the active tab's blocks.
 
 Stopping goes the other way: `stop` aborts the signal, `backend.ts` invokes
 `es_cancel`, and `execute.ts` cancels the cluster tasks of the request.

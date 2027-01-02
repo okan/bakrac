@@ -19,11 +19,3 @@ function compactLines(text: string): string | null {
     return null;
   }
 }
-
-export function tryPrettyJson(text: string): string {
-  try {
-    return JSON.stringify(JSON.parse(text), null, 2);
-  } catch {
-    return text;
-  }
-}

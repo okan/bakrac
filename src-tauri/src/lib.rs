@@ -25,7 +25,8 @@ pub fn run() {
             commands::keychain_delete,
             commands::quit_now,
             commands::restart_now,
-            commands::open_release_notes
+            commands::open_release_notes,
+            commands::save_response
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -2,9 +2,20 @@
   flex: 1;
   min-height: 0;
   min-width: 0;
+  position: relative;
+}
+
+.response-tab {
+  position: absolute;
+  inset: 0;
   display: flex;
   flex-direction: column;
   outline: none;
+}
+.response-tab.inactive,
+.response-layer.inactive {
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .output-area {
@@ -14,6 +25,18 @@
   position: relative;
   display: flex;
   flex-direction: column;
+}
+
+.response-layer {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.response-layer.inactive {
+  position: absolute;
+  inset: 0;
 }
 
 .output-host .cm-editor {
@@ -72,4 +95,95 @@
 }
 .fold-btn:hover {
   background: var(--accent-soft);
+}
+
+.view-toggle {
+  display: flex;
+  gap: 4px;
+}
+.view-toggle .btn.active {
+  background: var(--accent-soft);
+  color: var(--fg);
+}
+
+.hits-view {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.hits-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--border);
+  color: var(--fg-muted);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+.hits-table-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.hits-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-family: var(--mono);
+}
+.hits-table th,
+.hits-table td {
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  white-space: nowrap;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hits-table th {
+  position: sticky;
+  top: 0;
+  background: var(--bg-subtle);
+  color: var(--fg-muted);
+  font-weight: 600;
+}
+.hits-table tbody tr {
+  cursor: pointer;
+}
+.hits-table tbody tr:hover,
+.hits-table tbody tr.selected {
+  background: var(--accent-soft);
+}
+.hits-table tbody tr:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.hits-empty {
+  color: var(--fg-muted);
+  font-family: var(--sans);
+}
+.hit-detail {
+  flex: none;
+  max-height: 40%;
+  overflow: auto;
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+}
+.hit-detail-title {
+  padding: 6px 10px 0;
+  font-size: 11.5px;
+  color: var(--fg-muted);
+}
+.hit-detail pre {
+  margin: 0;
+  padding: 8px 10px 12px;
+  font-family: var(--mono);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
 }

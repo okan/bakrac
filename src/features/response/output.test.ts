@@ -19,6 +19,22 @@ describe("renderBlocks", () => {
     expect(cat).toMatchObject({ plain: true, truncated: false });
   });
 
+  it("keeps integers that JSON.parse would round", () => {
+    const out = renderBlocks([{ method: "GET", path: "/", response: res('{"id":9223372036854775807}') }]);
+    expect(out.text).toBe('{\n  "id": 9223372036854775807\n}');
+    expect(out.display).toContain("9223372036854775807");
+    expect(out.display).not.toContain("9223372036854776000");
+  });
+
+  it("offers a table only for a single hits response, including after a batch", () => {
+    const search = { method: "GET", path: "/_search", response: res('{"hits":{"hits":[]}}') };
+    const other = { method: "GET", path: "/", response: res("not json") };
+    expect(renderBlocks([search, other]).hits).toBeUndefined();
+    expect(renderBlocks([search]).hits).toEqual([]);
+    expect(renderBlocks([search, other]).hits).toBeUndefined();
+    expect(renderBlocks([other]).hits).toBeUndefined();
+  });
+
   it("truncates huge bodies at a line break but keeps the full text for copying", () => {
     const hits = Array.from({ length: 60000 }, (_, i) => ({ _id: String(i), _source: { msg: "x".repeat(20) } }));
     const body = JSON.stringify({ hits: { hits } });

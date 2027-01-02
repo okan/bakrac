@@ -1,0 +1,128 @@
+.tab-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 0 6px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-subtle);
+  flex: none;
+}
+.tab-list {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  height: 32px;
+  overflow-x: auto;
+}
+.tab {
+  display: flex;
+  align-items: center;
+  max-width: 180px;
+  height: 24px;
+  border-radius: 6px;
+}
+.tab:hover {
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+}
+.tab.active,
+.tab.active:hover {
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.tab-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--fg-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.tab.active .tab-btn {
+  color: var(--fg);
+  font-weight: 600;
+}
+.tab-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tab-close,
+.tab-add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fg-muted);
+  cursor: pointer;
+  flex: none;
+}
+.tab-close {
+  width: 18px;
+  height: 18px;
+  margin-right: 4px;
+  border-radius: 6px;
+}
+.tab-close svg,
+.tab-add svg {
+  display: block;
+  stroke: currentColor;
+  stroke-width: 1.25;
+  stroke-linecap: round;
+}
+.tab-close:hover,
+.tab-close:focus-visible {
+  background: var(--accent-soft);
+  color: var(--fg);
+}
+.tab-add {
+  align-self: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+}
+.tab-add:hover {
+  background: var(--accent-soft);
+  color: var(--fg);
+}
+.tab-close-dialog {
+  width: 320px;
+  height: auto;
+  padding: 16px;
+  gap: 6px;
+}
+.tab-close-dialog-title {
+  font-size: 13px;
+  font-weight: 600;
+}
+.tab-close-dialog-detail {
+  font-size: 12px;
+  color: var(--fg-muted);
+}
+.tab-close-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}
+.tab-rename {
+  width: 120px;
+  height: 22px;
+  margin: 0 4px;
+  padding: 0 6px;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  font-size: 12px;
+}

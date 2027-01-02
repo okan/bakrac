@@ -22,6 +22,9 @@
 
 ## Features
 
+- Console tabs: each tab keeps its own request text and last response, and is
+  named Untitled 1, Untitled 2, and so on unless you rename it. Closing a tab
+  that still has text asks first
 - Request editor: write `METHOD /path` requests with JSON bodies and run them
   with `Cmd+Enter`
 - Autocomplete for endpoints, Query DSL, index names and fields
@@ -33,7 +36,8 @@
 - Running requests can be stopped with `Esc`, which also cancels their tasks on
   the cluster; the request timeout is adjustable
 - In responses, the JSON path under the cursor (such as
-  `hits.hits[3]._source.price`) can be copied, and output folds to a chosen level
+  `hits.hits[3]._source.price`) can be copied, output folds to a chosen level,
+  search hits can be read as a table, and the response can be downloaded
 - `${variables}` with per-connection values
 - Saved requests: `Cmd+S` saves the request at the cursor under a name
 - Request history, light and dark themes

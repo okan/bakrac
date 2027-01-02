@@ -12,6 +12,7 @@ import "./features/saved/saved.css";
 import "./features/updates/updates.css";
 import "./features/run/run.css";
 import "./features/variables/variables.css";
+import "./features/tabs/tabs.css";
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>

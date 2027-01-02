@@ -15,6 +15,7 @@ vi.mock("@/platform/backend", () => ({
   },
   keychainSet: async () => {},
   keychainDelete: async () => {},
+  saveResponse: async () => false,
 }));
 
 const ok = (body: unknown): EsResponse => ({
@@ -48,13 +49,21 @@ beforeEach(() => {
 });
 
 describe("App start", () => {
-  it("answers a quit request that arrives before the stored state has loaded", async () => {
+  it("answers an early quit without overwriting the stored tabs", async () => {
+    const stored = JSON.stringify([
+      { id: "orders", title: "Orders", titleLocked: true, content: "GET /orders" },
+      { id: "draft", title: "Draft", titleLocked: true, content: "GET /products" },
+    ]);
+    localStorage.setItem("bakrac:editorTabs", stored);
+    localStorage.setItem("bakrac:activeTabId", '"draft"');
     const App = await freshApp();
     render(<App />);
     // Nothing is shown until loading resolves, and loading has not resolved yet.
     expect(document.querySelector(".app")).toBeNull();
     expect(beforeQuit).not.toBeNull();
     await expect(beforeQuit!()).resolves.toBeUndefined();
+    expect(localStorage.getItem("bakrac:editorTabs")).toBe(stored);
+    expect(localStorage.getItem("bakrac:activeTabId")).toBe('"draft"');
   });
 
   it("loads and connects once when StrictMode mounts the app twice", async () => {

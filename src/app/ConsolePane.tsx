@@ -1,40 +1,68 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { ConsoleEditor, useEditorHandle } from "@/features/editor";
 import { toCurl, prepareRequests, useRunStore } from "@/features/run";
 import { resolveValues, useVariablesStore } from "@/features/variables";
 import { notify } from "@/shared/notices";
 import { selectActive, useConnectionsStore } from "@/features/connections";
+import { queueSessionErrors, saveSession, selectActiveTab, TabBar, takeSession, useTabsStore } from "@/features/tabs";
 import type { ParsedRequest } from "@/core/parser";
 import { useOverlayStore } from "./overlays";
-import { editorSaver } from "./editorSaver";
+import { saveActiveTabContent } from "./editorSaver";
 
 const currentValues = () =>
   resolveValues(useVariablesStore.getState().variables, useConnectionsStore.getState().activeConnectionId);
 
-export function ConsolePane({ initialDoc }: { initialDoc: string }) {
+export function ConsolePane() {
   const editorRef = useEditorHandle();
   const running = useRunStore((s) => s.running);
   const variables = useVariablesStore((s) => s.variables);
   const activeId = useConnectionsStore((s) => s.activeConnectionId);
   const variableValues = useMemo(() => resolveValues(variables, activeId), [variables, activeId]);
+  const activeTab = useTabsStore(selectActiveTab);
+  const shownTabId = useRef(activeTab.id);
 
   useEffect(() => {
     editorRef.current?.refreshVariables();
   }, [editorRef, variableValues]);
 
+  useEffect(() => {
+    if (shownTabId.current === activeTab.id) return;
+    const editor = editorRef.current;
+    if (!editor) return;
+    const previousId = shownTabId.current;
+    if (useTabsStore.getState().editorTabs.some((tab) => tab.id === previousId)) {
+      const previous = editor.snapshot();
+      if (previous) saveSession(previousId, previous);
+    }
+    const cached = takeSession(activeTab.id);
+    if (cached) editor.restore(cached);
+    else editor.loadDoc(activeTab.content);
+    shownTabId.current = activeTab.id;
+    const pending = cached?.pendingErrors;
+    if (pending) editor.showServerErrors(pending.errors, pending.doc);
+    // Keyboard tab changes keep focus on the tab so the next arrow still moves between tabs.
+    if (!(document.activeElement instanceof HTMLElement && document.activeElement.closest('[role="tablist"]'))) {
+      editor.focus();
+    }
+  }, [activeTab.id, activeTab.content, editorRef]);
+
   useEffect(
     () =>
       useRunStore.subscribe((s, prev) => {
-        if (s.serverErrors && s.serverErrors !== prev.serverErrors) {
-          editorRef.current?.showServerErrors(s.serverErrors.errors, s.serverErrors.doc);
+        if (!s.serverErrors || s.serverErrors === prev.serverErrors) return;
+        const { errors, doc, tabId } = s.serverErrors;
+        if (tabId === shownTabId.current) {
+          editorRef.current?.showServerErrors(errors, doc);
+          return;
         }
+        queueSessionErrors(s.serverErrors);
       }),
     [editorRef],
   );
 
   const runRequests = (reqs: ParsedRequest[]) => {
-    // Error positions from the responses are only marked if the text is still the same.
-    const result = useRunStore.getState().start(reqs, editorRef.current?.currentDoc() ?? null);
+    const tabId = useTabsStore.getState().activeTabId;
+    const result = useRunStore.getState().start(reqs, editorRef.current?.currentDoc() ?? null, tabId);
     if (result === "no-connection") {
       notify("Select a connection first");
       useOverlayStore.getState().set({ connections: true });
@@ -63,6 +91,7 @@ export function ConsolePane({ initialDoc }: { initialDoc: string }) {
 
   return (
     <>
+      <TabBar />
       <div className="pane-header">
         <span className="title">Console</span>
         <div className="spacer" />
@@ -98,8 +127,8 @@ export function ConsolePane({ initialDoc }: { initialDoc: string }) {
       </div>
       <ConsoleEditor
         ref={editorRef}
-        initialDoc={initialDoc}
-        onChange={(doc) => editorSaver.save(doc)}
+        initialDoc={activeTab.content}
+        onChange={saveActiveTabContent}
         onRun={runRequests}
         onSave={openSave}
         getIndices={() => useConnectionsStore.getState().indices}
