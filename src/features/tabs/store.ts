@@ -8,6 +8,7 @@ import { dropSession } from "./sessions";
 import type { EditorTab, TabResults } from "./types";
 
 interface TabsState {
+  hydrated: boolean;
   editorTabs: EditorTab[];
   activeTabId: string;
   /** Last response of each tab. Not persisted. */
@@ -42,12 +43,14 @@ export function tabsFromLegacy(content: string | undefined): EditorTab[] {
 const initial = tabsFromLegacy(DEFAULT_EDITOR_CONTENT);
 
 export const useTabsStore = create<TabsState>()((set, get) => ({
+  hydrated: false,
   editorTabs: initial,
   activeTabId: initial[0].id,
   resultsByTab: {},
   pendingCloseId: null,
 
-  hydrateFrom: (editorTabs, activeTabId) => set({ editorTabs, activeTabId, resultsByTab: {}, pendingCloseId: null }),
+  hydrateFrom: (editorTabs, activeTabId) =>
+    set({ hydrated: true, editorTabs, activeTabId, resultsByTab: {}, pendingCloseId: null }),
 
   setActive: (id) => {
     if (!get().editorTabs.some((tab) => tab.id === id)) return;
@@ -122,13 +125,19 @@ export async function hydrateTabs() {
     readKey<unknown>("activeTabId"),
     readKey<unknown>("editorContent"),
   ]);
-  const tabs = sanitizeTabs(storedTabs) ?? tabsFromLegacy(typeof legacy === "string" ? legacy : undefined);
+  const restored = sanitizeTabs(storedTabs);
+  const tabs = restored ?? tabsFromLegacy(typeof legacy === "string" ? legacy : undefined);
   const activeTabId = sanitizeActiveTabId(storedActive, tabs);
   useTabsStore.getState().hydrateFrom(tabs, activeTabId);
+  if (!restored && typeof legacy === "string") {
+    // Keep the old key as a fallback if the migration cannot be saved.
+    await persistTabs().catch((error: unknown) => console.warn("Could not migrate the editor text", error));
+  }
 }
 
 export async function persistTabs() {
-  const { editorTabs, activeTabId } = useTabsStore.getState();
+  const { hydrated, editorTabs, activeTabId } = useTabsStore.getState();
+  if (!hydrated) return;
   await Promise.all([saveKey("editorTabs", editorTabs), saveKey("activeTabId", activeTabId)]);
 }
 

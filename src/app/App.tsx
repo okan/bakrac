@@ -12,7 +12,7 @@ import { linkStores } from "./links";
 import { useOverlayStore } from "./overlays";
 import { useStopOnEscape } from "./useStopOnEscape";
 import { useTabShortcuts } from "./useTabShortcuts";
-import { editorSaver } from "./editorSaver";
+import { flushEditorTabs } from "./editorSaver";
 import { useFlushOnExit } from "./useFlushOnExit";
 import { EditorHandleProvider, useEditorHandle } from "@/features/editor";
 import { ResponsePane } from "@/features/response";
@@ -23,7 +23,7 @@ import { Toast } from "@/shared/Toast";
 export default function App() {
   const [ready, setReady] = useState(false);
   // Listening from the first render, so ⌘Q is answered while the stored state is still loading.
-  useFlushOnExit(() => editorSaver.flush());
+  useFlushOnExit(flushEditorTabs);
   useEffect(() => {
     void boot().then(() => setReady(true));
   }, []);
@@ -63,7 +63,7 @@ function Shell() {
       {overlays.variables && <VariablesDialog onClose={() => setOverlays({ variables: false })} />}
       <ConfirmRunDialog />
       <ConfirmCloseDialog />
-      <UpdateNotice beforeRestart={() => editorSaver.flush()} />
+      <UpdateNotice beforeRestart={flushEditorTabs} />
       <Toast />
     </div>
   );
