@@ -11,10 +11,20 @@ export function TabBar() {
   const [draft, setDraft] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const tabItemRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const tabCount = useRef(tabs.length);
 
   useEffect(() => {
     if (renaming) inputRef.current?.select();
   }, [renaming]);
+
+  useEffect(() => {
+    const index = tabs.findIndex((tab) => tab.id === activeTabId);
+    const button = tabRefs.current[index];
+    tabItemRefs.current[index]?.scrollIntoView?.({ inline: "nearest", block: "nearest" });
+    if (tabs.length < tabCount.current) button?.focus();
+    tabCount.current = tabs.length;
+  }, [activeTabId, tabs]);
 
   const startRename = (id: string, title: string) => {
     setRenaming(id);
@@ -57,7 +67,13 @@ export function TabBar() {
           const active = tab.id === activeTabId;
           const title = tabDisplayTitle(tab, i);
           return (
-            <div key={tab.id} className={`tab${active ? " active" : ""}`}>
+            <div
+              key={tab.id}
+              ref={(el) => {
+                tabItemRefs.current[i] = el;
+              }}
+              className={`tab${active ? " active" : ""}`}
+            >
               {renaming === tab.id ? (
                 <input
                   ref={inputRef}

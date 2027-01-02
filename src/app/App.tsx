@@ -11,7 +11,7 @@ import { ConsolePane } from "./ConsolePane";
 import { linkStores } from "./links";
 import { useOverlayStore } from "./overlays";
 import { useStopOnEscape } from "./useStopOnEscape";
-import { useTabShortcuts } from "./useTabShortcuts";
+import { useNativeClose, useTabShortcuts } from "./useTabShortcuts";
 import { flushEditorTabs } from "./editorSaver";
 import { useFlushOnExit } from "./useFlushOnExit";
 import { EditorHandleProvider, useEditorHandle } from "@/features/editor";
@@ -22,8 +22,9 @@ import { Toast } from "@/shared/Toast";
 
 export default function App() {
   const [ready, setReady] = useState(false);
-  // Listening from the first render, so ⌘Q is answered while the stored state is still loading.
+  // Listening from the first render, so ⌘Q and Close are answered while the stored state is still loading.
   useFlushOnExit(flushEditorTabs);
+  useNativeClose();
   useEffect(() => {
     void boot().then(() => setReady(true));
   }, []);

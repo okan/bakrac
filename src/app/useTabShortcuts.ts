@@ -11,7 +11,8 @@ async function closeWindow() {
 
 function closeActiveTab() {
   const state = useTabsStore.getState();
-  if (state.editorTabs.length < 2) {
+  // Until tabs are loaded, and if loading never finishes, Close still closes the window.
+  if (!state.hydrated || state.editorTabs.length < 2) {
     void closeWindow();
     return;
   }
@@ -49,7 +50,10 @@ export function useTabShortcuts() {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
+}
 
+/** Listens from the first render: the menu replaces Close before the stored tabs have loaded. */
+export function useNativeClose() {
   useEffect(() => {
     if (!isTauri) return;
     let disposed = false;

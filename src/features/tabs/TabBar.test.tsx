@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ConfirmCloseDialog } from "./ConfirmCloseDialog";
@@ -73,5 +73,38 @@ describe("TabBar", () => {
     useTabsStore.getState().setContent(useTabsStore.getState().activeTabId, "GET /orders/_search");
     render(<TabBar />);
     expect(screen.getByRole("tab", { name: "Untitled 1" })).toBeTruthy();
+  });
+
+  it("scrolls the active tab into view", async () => {
+    const user = userEvent.setup();
+    const scroll = vi.fn();
+    HTMLElement.prototype.scrollIntoView = scroll;
+    render(<TabBar />);
+    await user.click(screen.getByRole("button", { name: "New tab" }));
+    expect(scroll).toHaveBeenCalled();
+    expect(screen.getByRole("tab", { name: "Untitled 2", selected: true })).toBeTruthy();
+  });
+
+  it("focuses the surviving tab after closing another tab", async () => {
+    const user = userEvent.setup();
+    useTabsStore.getState().addTab();
+    render(
+      <>
+        <TabBar />
+        <ConfirmCloseDialog />
+      </>,
+    );
+
+    await user.click(screen.getByRole("tab", { name: "Untitled 1" }));
+    await user.click(screen.getByRole("button", { name: "Close Untitled 2" }));
+    expect(useTabsStore.getState().editorTabs).toHaveLength(1);
+    expect(document.activeElement).toBe(screen.getByRole("tab", { name: "Untitled 1" }));
+
+    await user.click(screen.getByRole("button", { name: "New tab" }));
+    useTabsStore.getState().setContent(useTabsStore.getState().activeTabId, "GET /orders");
+    await user.click(screen.getByRole("button", { name: "Close Untitled 2" }));
+    await user.click(screen.getByRole("button", { name: /^Close$/ }));
+    expect(useTabsStore.getState().editorTabs).toHaveLength(1);
+    expect(document.activeElement).toBe(screen.getByRole("tab", { name: "Untitled 1" }));
   });
 });
