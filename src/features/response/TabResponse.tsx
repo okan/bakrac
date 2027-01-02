@@ -1,32 +1,25 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { OutputPanel, type OutputPanelHandle } from "./OutputPanel";
 import { HitsTable } from "./HitsTable";
 import { formatBytes } from "@/core/text";
 import { renderBlocks } from "./output";
-import { hitsTableFromBody } from "./hits";
 import { canDownload, downloadInBrowser, responseDownload } from "./download";
 import { notify } from "@/shared/notices";
 import { useRunStore } from "@/features/run";
 import { selectTabResults, useTabsStore } from "@/features/tabs";
 import { isTauri, saveResponse } from "@/platform/backend";
-import { PRETTY_LIMIT } from "./output";
 
 type ResponseView = "json" | "table";
 
-export function TabResponse({ tabId, active }: { tabId: string; active: boolean }) {
+export const TabResponse = memo(function TabResponse({ tabId, active }: { tabId: string; active: boolean }) {
   const paneRef = useRef<HTMLDivElement>(null);
   const outputRef = useRef<OutputPanelHandle>(null);
   const blocks = useTabsStore(selectTabResults(tabId));
   const runningHere = useRunStore((s) => s.running && s.runningTabId === tabId);
   const output = useMemo(() => renderBlocks(blocks), [blocks]);
   const first = blocks[0];
-  const table = useMemo(() => {
-    if (blocks.length !== 1 || !first?.response) return null;
-    if (first.response.body.length > PRETTY_LIMIT) return null;
-    return hitsTableFromBody(first.response.body);
-  }, [blocks, first]);
   const [view, setView] = useState<ResponseView>("json");
-  const showTable = view === "table" && table !== null;
+  const showTable = view === "table" && output.hits !== undefined;
   const jsonActive = active && !showTable;
   const totalMs = blocks.reduce((a, b) => a + (b.response?.durationMs ?? 0), 0);
   const totalBytes = blocks.reduce((a, b) => a + (b.response?.sizeBytes ?? 0), 0);
@@ -95,7 +88,7 @@ export function TabResponse({ tabId, active }: { tabId: string; active: boolean 
             <span className="meta">{formatBytes(totalBytes)}</span>
           </>
         )}
-        {table && (
+        {output.hits && (
           <div className="view-toggle" role="group" aria-label="Response view">
             <button
               type="button"
@@ -137,11 +130,7 @@ export function TabResponse({ tabId, active }: { tabId: string; active: boolean 
             onNotice={notify}
           />
         </div>
-        {table && (
-          <div className={`response-layer${showTable ? "" : " inactive"}`} aria-hidden={!showTable} inert={!showTable}>
-            <HitsTable table={table} />
-          </div>
-        )}
+        {output.hits && <HitsTable hits={output.hits} visible={active && showTable} />}
         {blocks.length === 0 && (
           <div className="empty">
             <div>Run a request to see the response here.</div>
@@ -153,4 +142,4 @@ export function TabResponse({ tabId, active }: { tabId: string; active: boolean 
       </div>
     </div>
   );
-}
+});

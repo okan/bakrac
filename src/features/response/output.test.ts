@@ -19,6 +19,15 @@ describe("renderBlocks", () => {
     expect(cat).toMatchObject({ plain: true, truncated: false });
   });
 
+  it("offers a table only for a single hits response, including after a batch", () => {
+    const search = { method: "GET", path: "/_search", response: res('{"hits":{"hits":[]}}') };
+    const other = { method: "GET", path: "/", response: res("not json") };
+    expect(renderBlocks([search, other]).hits).toBeUndefined();
+    expect(renderBlocks([search]).hits).toEqual([]);
+    expect(renderBlocks([search, other]).hits).toBeUndefined();
+    expect(renderBlocks([other]).hits).toBeUndefined();
+  });
+
   it("truncates huge bodies at a line break but keeps the full text for copying", () => {
     const hits = Array.from({ length: 60000 }, (_, i) => ({ _id: String(i), _source: { msg: "x".repeat(20) } }));
     const body = JSON.stringify({ hits: { hits } });

@@ -1,4 +1,4 @@
-import { tryPrettyJson } from "@/core/format";
+import { searchHits } from "./hits";
 import { formatBytes } from "@/core/text";
 import type { OutputBlock } from "@/features/run";
 
@@ -9,6 +9,7 @@ export const DISPLAY_LIMIT = 2 * 1024 * 1024;
 export const MAX_DISPLAY_LINE = 4000;
 
 interface RenderedOutput {
+  hits?: unknown[];
   text: string;
   display: string;
   plain: boolean;
@@ -16,6 +17,7 @@ interface RenderedOutput {
 }
 
 interface RenderedBody {
+  hits?: unknown[];
   body: string;
   display: string;
   plain: boolean;
@@ -75,11 +77,12 @@ export function indentJsonText(text: string, indent = "  "): string {
 }
 
 /** Rendering is cached per block, so a batch run does not re-format earlier responses. */
-const renderCache = new WeakMap<OutputBlock, RenderedBody>();
+const renderCache = new WeakMap<OutputBlock, { rendered: RenderedBody; single: boolean }>();
 
-function renderBody(b: OutputBlock): RenderedBody {
+function renderBody(b: OutputBlock, single: boolean): RenderedBody {
   const cached = renderCache.get(b);
-  if (cached) return cached;
+  // A batch skips hit extraction. Recompute if the block is later viewed alone.
+  if (cached && (cached.single || !single)) return cached.rendered;
   let rendered: RenderedBody;
   if (b.error) {
     const text = b.stopped ? b.error : `Error: ${b.error}`;
@@ -93,11 +96,17 @@ function renderBody(b: OutputBlock): RenderedBody {
       // Too large to parse: keep the raw body for Copy and indent only the visible start.
       rendered = { body: r.body, display: indentJsonText(r.body.slice(0, DISPLAY_LIMIT)), plain: true, partial: true };
     } else {
-      const pretty = tryPrettyJson(r.body);
-      rendered = { body: pretty, display: pretty, plain: false, partial: false };
+      try {
+        const parsed: unknown = JSON.parse(r.body);
+        const pretty = JSON.stringify(parsed, null, 2);
+        const hits = single ? searchHits(parsed) : undefined;
+        rendered = { body: pretty, display: pretty, plain: false, partial: false, hits };
+      } catch {
+        rendered = { body: r.body, display: r.body, plain: false, partial: false };
+      }
     }
   }
-  renderCache.set(b, rendered);
+  renderCache.set(b, { rendered, single });
   return rendered;
 }
 
@@ -131,7 +140,7 @@ function truncateForDisplay(
 
 export function renderBlocks(blocks: OutputBlock[]): RenderedOutput {
   if (blocks.length === 0) return { text: "", display: "", plain: true, truncated: false };
-  const rendered = blocks.map(renderBody);
+  const rendered = blocks.map((block) => renderBody(block, blocks.length === 1));
   let text: string;
   let display: string;
   let plain: boolean;
@@ -145,7 +154,13 @@ export function renderBlocks(blocks: OutputBlock[]): RenderedOutput {
   const partial = rendered.some((r) => r.partial);
   const result = truncateForDisplay(display, text.length, partial);
   // Highlighting a truncated body would start mid-structure; show it as plain text.
-  return { text, display: result.display, plain: plain || result.truncated, truncated: result.truncated };
+  return {
+    text,
+    display: result.display,
+    plain: plain || result.truncated,
+    truncated: result.truncated,
+    hits: blocks.length === 1 ? rendered[0].hits : undefined,
+  };
 }
 
 export function blockHeader(b: OutputBlock): string {

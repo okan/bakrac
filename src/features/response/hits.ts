@@ -1,72 +1,51 @@
-export interface HitRow {
-  key: string;
-  index: string;
-  id: string;
-  score: string;
-  cells: Record<string, string>;
-  document: unknown;
+export const PAGE_SIZE = 100;
+export const MAX_SOURCE_COLUMNS = 50;
+const CELL_LIMIT = 256;
+const META = ["_index", "_id", "_score"];
+
+export function searchHits(value: unknown): unknown[] | undefined {
+  if (typeof value !== "object" || value === null) return;
+  const items = (value as { hits?: { hits?: unknown } }).hits?.hits;
+  return Array.isArray(items) ? items : undefined;
 }
 
-export interface HitsTableModel {
-  columns: string[];
-  rows: HitRow[];
+function fields(value: unknown): Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 }
 
-const META = ["_index", "_id", "_score"] as const;
-
-function cellValue(value: unknown): string {
-  if (value === undefined) return "";
-  if (value === null) return "null";
-  if (typeof value === "string") return value;
-  if (typeof value === "number" || typeof value === "boolean") return String(value);
-  return JSON.stringify(value);
-}
-
-function sourceOf(hit: Record<string, unknown>): Record<string, unknown> {
-  const source = hit._source;
-  return typeof source === "object" && source !== null && !Array.isArray(source)
-    ? (source as Record<string, unknown>)
-    : {};
-}
-
-/** Builds a table from a search body, or null when the body is not a hits response. */
-export function hitsTableFromBody(body: string): HitsTableModel | null {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(body) as unknown;
-  } catch {
-    return null;
-  }
-  if (typeof parsed !== "object" || parsed === null) return null;
-  const hits = (parsed as { hits?: { hits?: unknown } }).hits?.hits;
-  if (!Array.isArray(hits)) return null;
-  const items: unknown[] = hits;
-
-  const sourceKeys: string[] = [];
-  const seen = new Set<string>();
-  const rows: HitRow[] = items.map((item, i) => {
-    const hit = typeof item === "object" && item !== null ? (item as Record<string, unknown>) : {};
-    const source = sourceOf(hit);
+/** Keep the same columns on every page. Stop scanning after the first omitted field. */
+export function hitColumns(hits: unknown[]) {
+  const columns = [...META];
+  const seen = new Set(META);
+  for (const hit of hits) {
+    const source = fields(fields(hit)._source);
     for (const key of Object.keys(source)) {
       if (seen.has(key)) continue;
+      if (columns.length === META.length + MAX_SOURCE_COLUMNS) return { columns, limited: true };
       seen.add(key);
-      sourceKeys.push(key);
+      columns.push(key);
     }
-    const cells: Record<string, string> = {};
-    for (const key of Object.keys(source)) cells[key] = cellValue(source[key]);
-    return {
-      key: `${cellValue(hit._index)}/${cellValue(hit._id)}/${i}`,
-      index: cellValue(hit._index),
-      id: cellValue(hit._id),
-      score: hit._score === undefined || hit._score === null ? "" : cellValue(hit._score),
-      cells,
-      document: item,
-    };
-  });
-
-  return { columns: [...META, ...sourceKeys], rows };
+  }
+  return { columns, limited: false };
 }
 
-export function formatHitDocument(document: unknown): string {
-  return JSON.stringify(document, null, 2);
+function preview(value: unknown): string {
+  if (value === undefined) return "";
+  const text = typeof value === "string" ? value : JSON.stringify(value);
+  return text.length > CELL_LIMIT ? text.slice(0, CELL_LIMIT - 1) + "…" : text;
+}
+
+/** Only materialize the visible page. The detail pane still gets the entire hit. */
+export function hitRows(hits: unknown[], columns: string[], start: number) {
+  return hits.slice(start, start + PAGE_SIZE).map((document, offset) => {
+    const hit = fields(document);
+    const source = fields(hit._source);
+    const cells = columns.map((column, i) => {
+      const record = i < META.length ? hit : source;
+      if (!Object.prototype.hasOwnProperty.call(record, column)) return "";
+      const value = record[column];
+      return column === "_score" && value === null ? "" : preview(value);
+    });
+    return { index: start + offset, cells, document };
+  });
 }

@@ -1,13 +1,14 @@
+import { useShallow } from "zustand/react/shallow";
 import { TabResponse } from "./TabResponse";
 import { useTabsStore } from "@/features/tabs";
 
 export function ResponsePane() {
-  const tabs = useTabsStore((s) => s.editorTabs);
+  const tabIds = useTabsStore(useShallow((s) => s.editorTabs.map((tab) => tab.id)));
   const activeTabId = useTabsStore((s) => s.activeTabId);
   return (
     <div className="response-pane">
-      {tabs.map((tab) => (
-        <TabResponse key={tab.id} tabId={tab.id} active={tab.id === activeTabId} />
+      {tabIds.map((id) => (
+        <TabResponse key={id} tabId={id} active={id === activeTabId} />
       ))}
     </div>
   );

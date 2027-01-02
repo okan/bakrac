@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { Profiler } from "react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { EditorView } from "@codemirror/view";
 import { foldedRanges } from "@codemirror/language";
@@ -132,25 +133,93 @@ describe("ResponsePane", () => {
     expect(await screen.findByPlaceholderText("Find")).toBeTruthy();
   });
 
+  function setHits(hits: unknown[]) {
+    const body = JSON.stringify({ hits: { hits } });
+    const response = {
+      status: 200,
+      statusText: "OK",
+      contentType: "application/json",
+      body,
+      durationMs: 1,
+      sizeBytes: body.length,
+    };
+    const tabs = useTabsStore.getState();
+    tabs.setResults(tabs.activeTabId, [{ method: "GET", path: "/_search", response }]);
+  }
+
+  it("only creates table cells in the visible table view", () => {
+    setHits([{ _source: { price: 1 } }]);
+    render(<ResponsePane />);
+    expect(document.querySelector(".hits-table")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Table" }));
+    expect(document.querySelectorAll(".hits-table td")).toHaveLength(4);
+    fireEvent.click(screen.getByRole("button", { name: "JSON" }));
+    expect(document.querySelector(".hits-table")).toBeNull();
+  });
+
+  it("does not render the response again when typing in the editor", () => {
+    setHits([{ _source: { price: 1 } }]);
+    const onRender = vi.fn();
+    render(
+      <Profiler id="response" onRender={onRender}>
+        <ResponsePane />
+      </Profiler>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Table" }));
+    onRender.mockClear();
+    const tabs = useTabsStore.getState();
+    act(() => tabs.setContent(tabs.activeTabId, "GET /new"));
+    expect(onRender).not.toHaveBeenCalled();
+  });
+
+  it("keeps the page, selection and scroll across tabs and resets them on new results", () => {
+    const tabs = useTabsStore.getState();
+    const first = tabs.activeTabId;
+    const second = tabs.addTab();
+    tabs.setActive(first);
+    const hits = Array.from({ length: 103 }, (_, i) => ({ _index: "orders", _id: String(i) }));
+    setHits(hits);
+    render(<ResponsePane />);
+    fireEvent.click(screen.getByRole("button", { name: "Table" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+    expect(document.querySelectorAll(".hits-table tbody tr")).toHaveLength(3);
+    expect(screen.getByText("orders/100")).toBeTruthy();
+    fireEvent.click(screen.getByRole("cell", { name: "101" }));
+    const table = () => document.querySelector<HTMLElement>(".hits-table-wrap")!;
+    const detail = () => document.querySelector<HTMLElement>(".hit-detail")!;
+    table().scrollLeft = 35;
+    table().scrollTop = 24;
+    detail().scrollTop = 20;
+    fireEvent.scroll(table());
+    fireEvent.scroll(detail());
+    act(() => tabs.setActive(second));
+    expect(document.querySelector(".hits-table")).toBeNull();
+    act(() => tabs.setActive(first));
+    expect(screen.getByText("orders/101")).toBeTruthy();
+    expect(table().scrollLeft).toBe(35);
+    expect(table().scrollTop).toBe(24);
+    expect(detail().scrollTop).toBe(20);
+    act(() => setHits(hits));
+    expect(screen.getByText("orders/0")).toBeTruthy();
+    expect(table().scrollLeft).toBe(0);
+    expect(detail().scrollTop).toBe(0);
+    expect(document.querySelectorAll(".hits-table tbody tr")).toHaveLength(100);
+  });
+
+  it("bounds the visible cells for 10,000 hits with disjoint fields", () => {
+    setHits(Array.from({ length: 10_000 }, (_, i) => ({ _id: String(i), _source: { ["field" + i]: i } })));
+    render(<ResponsePane />);
+    expect(document.querySelector(".hits-table")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Table" }));
+    expect(document.querySelectorAll(".hits-table th")).toHaveLength(53);
+    expect(document.querySelectorAll(".hits-table td")).toHaveLength(5300);
+    expect(document.querySelector(".hits-controls")?.textContent).toContain("First 50 source fields");
+    fireEvent.click(document.querySelector(".hits-table tbody tr:last-child")!);
+    expect(document.querySelector(".hit-detail pre")?.textContent).toContain('"field99": 99');
+  });
+
   it("shows search hits as a table and opens the selected document", async () => {
-    const body = JSON.stringify({
-      hits: { hits: [{ _index: "orders", _id: "1", _score: 1, _source: { price: 12 } }] },
-    });
-    const blocks = [
-      {
-        method: "GET",
-        path: "/orders/_search",
-        response: {
-          status: 200,
-          statusText: "OK",
-          contentType: "application/json",
-          body,
-          durationMs: 4,
-          sizeBytes: body.length,
-        },
-      },
-    ];
-    useTabsStore.setState({ resultsByTab: { [useTabsStore.getState().activeTabId]: blocks } });
+    setHits([{ _index: "orders", _id: "1", _score: 1, _source: { price: 12 } }]);
     const user = userEvent.setup();
     render(<ResponsePane />);
     await user.click(screen.getByRole("button", { name: "Table" }));
