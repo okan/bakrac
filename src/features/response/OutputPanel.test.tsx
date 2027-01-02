@@ -6,6 +6,8 @@ import { EditorView } from "@codemirror/view";
 import { foldedRanges } from "@codemirror/language";
 import { useRunStore } from "@/features/run";
 import { useTabsStore } from "@/features/tabs";
+import * as backend from "@/platform/backend";
+import { useNoticeStore } from "@/shared/notices";
 import { OutputPanel } from "./OutputPanel";
 import { ResponsePane } from "./ResponsePane";
 
@@ -157,33 +159,64 @@ describe("ResponsePane", () => {
     expect(screen.getByText(/"price": 12/)).toBeTruthy();
   });
 
-  it("downloads the full response body", async () => {
-    const blocks = [
-      {
-        method: "GET",
-        path: "/orders/_search",
-        response: {
-          status: 200,
-          statusText: "OK",
-          contentType: "application/json",
-          body: json,
-          durationMs: 4,
-          sizeBytes: json.length,
-        },
-      },
-    ];
-    useTabsStore.setState({ resultsByTab: { [useTabsStore.getState().activeTabId]: blocks } });
-    const click = vi.fn();
-    const create = vi.spyOn(document, "createElement").mockImplementation((tag) => {
-      const el = document.createElementNS("http://www.w3.org/1999/xhtml", tag) as HTMLElement;
-      if (tag === "a") Object.assign(el, { click });
-      return el;
-    });
-    const user = userEvent.setup();
+  it("downloads the unmodified JSON, including long integers and whitespace", async () => {
+    const body = '{"id":9223372036854775807, "path":"a\\/b"}\n';
+    const response = {
+      status: 200,
+      statusText: "OK",
+      contentType: "application/json",
+      body,
+      durationMs: 4,
+      sizeBytes: body.length,
+    };
+    const tabs = useTabsStore.getState();
+    tabs.setResults(tabs.activeTabId, [{ method: "GET", path: "/orders/_search?q=tea", response }]);
+    const create = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:response");
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    try {
+      render(<ResponsePane />);
+      await userEvent.click(screen.getByRole("button", { name: "Download" }));
+      expect(click).toHaveBeenCalledOnce();
+      const blob = create.mock.calls[0][0] as Blob;
+      expect(await blob.text()).toBe(body);
+      expect(blob.type).toBe("application/json");
+      expect((click.mock.contexts[0] as HTMLAnchorElement).download).toMatch(/^orders-_search-\d{8}-\d{6}\.json$/);
+    } finally {
+      click.mockRestore();
+      create.mockRestore();
+    }
+  });
+
+  it("passes the raw body to the native dialog and stays quiet on cancellation", async () => {
+    const body = '{"value":18446744073709551615}\n';
+    const response = {
+      status: 200,
+      statusText: "OK",
+      contentType: "application/json",
+      body,
+      durationMs: 4,
+      sizeBytes: body.length,
+    };
+    const tabs = useTabsStore.getState();
+    tabs.setResults(tabs.activeTabId, [{ method: "GET", path: "/orders", response }]);
+    const native = vi.spyOn(backend, "isTauri", "get").mockReturnValue(true);
+    const save = vi.spyOn(backend, "saveResponse").mockResolvedValue(false);
+    try {
+      render(<ResponsePane />);
+      await userEvent.click(screen.getByRole("button", { name: "Download" }));
+      expect(save).toHaveBeenCalledWith(expect.stringMatching(/^orders-.*\.json$/), body);
+      expect(useNoticeStore.getState().message).toBeNull();
+    } finally {
+      save.mockRestore();
+      native.mockRestore();
+    }
+  });
+
+  it("disables download when there is no server response", () => {
+    const tabs = useTabsStore.getState();
+    tabs.setResults(tabs.activeTabId, [{ method: "GET", path: "/", error: "Could not connect" }]);
     render(<ResponsePane />);
-    await user.click(screen.getByRole("button", { name: "Download" }));
-    expect(click).toHaveBeenCalled();
-    create.mockRestore();
+    expect((screen.getByRole("button", { name: "Download" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("keeps the response scroll position when returning to a tab", async () => {

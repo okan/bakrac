@@ -138,15 +138,18 @@ export function renderBlocks(blocks: OutputBlock[]): RenderedOutput {
   if (blocks.length === 1) {
     ({ body: text, display, plain } = rendered[0]);
   } else {
-    const header = (b: OutputBlock) => `# ${b.method} ${b.path} [${statusLabel(b)}]`;
-    text = blocks.map((b, i) => `${header(b)}\n${rendered[i].body.trimEnd()}`).join("\n\n");
-    display = blocks.map((b, i) => `${header(b)}\n${rendered[i].display.trimEnd()}`).join("\n\n");
+    text = blocks.map((b, i) => `${blockHeader(b)}\n${rendered[i].body.trimEnd()}`).join("\n\n");
+    display = blocks.map((b, i) => `${blockHeader(b)}\n${rendered[i].display.trimEnd()}`).join("\n\n");
     plain = false;
   }
   const partial = rendered.some((r) => r.partial);
   const result = truncateForDisplay(display, text.length, partial);
   // Highlighting a truncated body would start mid-structure; show it as plain text.
   return { text, display: result.display, plain: plain || result.truncated, truncated: result.truncated };
+}
+
+export function blockHeader(b: OutputBlock): string {
+  return `# ${b.method} ${b.path} [${statusLabel(b)}]`;
 }
 
 function statusLabel(b: OutputBlock): string {

@@ -71,10 +71,13 @@ fn safe_file_name(name: &str) -> String {
 pub(crate) async fn save_response(suggested_name: String, body: String) -> Result<bool, AppError> {
     let name = safe_file_name(&suggested_name);
     let path = tauri::async_runtime::spawn_blocking(move || {
-        rfd::FileDialog::new()
-            .set_file_name(&name)
-            .add_filter("JSON", &["json"])
-            .save_file()
+        let dialog = rfd::FileDialog::new().set_file_name(&name);
+        if name.ends_with(".txt") {
+            dialog.add_filter("Text", &["txt"])
+        } else {
+            dialog.add_filter("JSON", &["json"])
+        }
+        .save_file()
     })
     .await
     .map_err(|e| AppError::Save(e.to_string()))?;

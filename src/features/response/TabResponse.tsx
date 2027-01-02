@@ -4,7 +4,7 @@ import { HitsTable } from "./HitsTable";
 import { formatBytes } from "@/core/text";
 import { renderBlocks } from "./output";
 import { hitsTableFromBody } from "./hits";
-import { downloadInBrowser, responseFileName } from "./download";
+import { canDownload, downloadInBrowser, responseDownload } from "./download";
 import { notify } from "@/shared/notices";
 import { useRunStore } from "@/features/run";
 import { selectTabResults, useTabsStore } from "@/features/tabs";
@@ -46,14 +46,14 @@ export function TabResponse({ tabId, active }: { tabId: string; active: boolean 
   }, [active, showTable]);
 
   const download = () => {
-    if (!output.text) return;
-    const name = responseFileName(blocks.length === 1 ? first?.path : undefined);
+    const payload = responseDownload(blocks);
+    if (!payload) return;
     if (!isTauri) {
-      downloadInBrowser(name, output.text);
+      downloadInBrowser(payload);
       notify("Response downloaded");
       return;
     }
-    void saveResponse(name, output.text)
+    void saveResponse(payload.filename, payload.body)
       .then((saved) => {
         if (saved) notify("Response downloaded");
       })
@@ -123,7 +123,7 @@ export function TabResponse({ tabId, active }: { tabId: string; active: boolean 
         >
           Copy
         </button>
-        <button className="btn btn-sm" disabled={!output.text} onClick={download}>
+        <button className="btn btn-sm" disabled={!canDownload(blocks)} onClick={download}>
           Download
         </button>
       </div>
