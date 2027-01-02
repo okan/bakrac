@@ -28,6 +28,11 @@ export function TabBar() {
   };
 
   const onTabKeyDown = (e: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    if (e.key === "F2") {
+      e.preventDefault();
+      startRename(tabs[index].id, tabDisplayTitle(tabs[index], index));
+      return;
+    }
     const target =
       e.key === "ArrowRight"
         ? index + 1

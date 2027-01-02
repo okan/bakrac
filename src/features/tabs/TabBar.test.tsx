@@ -34,6 +34,17 @@ describe("TabBar", () => {
     expect(useTabsStore.getState().editorTabs[0]).toMatchObject({ title: "Scratch", titleLocked: true });
   });
 
+  it("renames the focused tab with F2", async () => {
+    const user = userEvent.setup();
+    render(<TabBar />);
+    screen.getByRole("tab").focus();
+    await user.keyboard("{F2}");
+    const input = screen.getByRole("textbox", { name: "Tab name" });
+    await user.clear(input);
+    await user.type(input, "Orders{Enter}");
+    expect(useTabsStore.getState().editorTabs[0]).toMatchObject({ title: "Orders", titleLocked: true });
+  });
+
   it("asks before closing a tab that has content", async () => {
     const user = userEvent.setup();
     useTabsStore.getState().addTab();

@@ -158,6 +158,10 @@
 .hits-table tbody tr.selected {
   background: var(--accent-soft);
 }
+.hits-table tbody tr:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
 .hits-empty {
   color: var(--fg-muted);
   font-family: var(--sans);

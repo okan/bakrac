@@ -30,8 +30,9 @@ export const TabResponse = memo(function TabResponse({ tabId, active }: { tabId:
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
       if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "f") {
+        if (showTable) return;
         e.preventDefault();
-        if (!showTable) outputRef.current?.openSearch();
+        outputRef.current?.openSearch();
       }
     };
     el.addEventListener("keydown", onKeyDown);

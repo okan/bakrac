@@ -38,14 +38,27 @@ export const HitsTable = memo(function HitsTable({ hits, visible }: Props) {
   const start = Math.floor(index / PAGE_SIZE) * PAGE_SIZE;
   const tableRef = useScrollPosition(visible, hits, start);
   const detailRef = useScrollPosition(visible, hits, index);
+  const rowRefs = useRef<Array<HTMLTableRowElement | null>>([]);
+  const focusRow = useRef<number | null>(null);
   const model = useMemo(() => (visible ? hitColumns(hits) : null), [hits, visible]);
   const rows = useMemo(() => (model ? hitRows(hits, model.columns, start) : []), [hits, model, start]);
 
   if (selection.hits !== hits) setSelection({ hits, index: 0 });
+  useLayoutEffect(() => {
+    if (focusRow.current === null) return;
+    const next = focusRow.current;
+    focusRow.current = null;
+    rowRefs.current[next - start]?.focus();
+  }, [index, start]);
   if (!model) return null;
   const row = rows[index - start];
   const end = start + rows.length;
   const select = (index: number) => setSelection({ hits, index });
+  const move = (next: number) => {
+    if (next < start || next >= end) return;
+    focusRow.current = next;
+    select(next);
+  };
 
   return (
     <div className="hits-view">
@@ -101,8 +114,28 @@ export const HitsTable = memo(function HitsTable({ hits, visible }: Props) {
             {rows.map((hit) => (
               <tr
                 key={hit.index}
+                ref={(el) => {
+                  rowRefs.current[hit.index - start] = el;
+                }}
                 className={hit.index === index ? "selected" : undefined}
+                tabIndex={hit.index === index ? 0 : -1}
+                aria-selected={hit.index === index}
                 onClick={() => select(hit.index)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    select(hit.index);
+                    return;
+                  }
+                  if (e.key === "ArrowDown") {
+                    e.preventDefault();
+                    move(hit.index + 1);
+                  }
+                  if (e.key === "ArrowUp") {
+                    e.preventDefault();
+                    move(hit.index - 1);
+                  }
+                }}
               >
                 <HitCells cells={hit.cells} columns={model.columns} />
               </tr>

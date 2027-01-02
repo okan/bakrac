@@ -40,7 +40,10 @@ export function ConsolePane() {
     shownTabId.current = activeTab.id;
     const pending = cached?.pendingErrors;
     if (pending) editor.showServerErrors(pending.errors, pending.doc);
-    editor.focus();
+    // Keyboard tab changes keep focus on the tab so the next arrow still moves between tabs.
+    if (!(document.activeElement instanceof HTMLElement && document.activeElement.closest('[role="tablist"]'))) {
+      editor.focus();
+    }
   }, [activeTab.id, activeTab.content, editorRef]);
 
   useEffect(

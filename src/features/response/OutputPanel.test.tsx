@@ -133,6 +133,18 @@ describe("ResponsePane", () => {
     expect(await screen.findByPlaceholderText("Find")).toBeTruthy();
   });
 
+  it("leaves Cmd+F to the browser while the hits table is showing", async () => {
+    setHits([{ _index: "orders", _id: "1", _source: { price: 12 } }]);
+    const user = userEvent.setup();
+    render(<ResponsePane />);
+    await user.click(screen.getByRole("button", { name: "Table" }));
+    const pane = document.querySelector(".response-tab:not(.inactive)")!;
+    const event = new KeyboardEvent("keydown", { key: "f", metaKey: true, bubbles: true, cancelable: true });
+    pane.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+    expect(screen.queryByPlaceholderText("Find")).toBeNull();
+  });
+
   function setHits(hits: unknown[]) {
     const body = JSON.stringify({ hits: { hits } });
     const response = {
@@ -226,6 +238,21 @@ describe("ResponsePane", () => {
     expect(screen.getByRole("columnheader", { name: "price" })).toBeTruthy();
     expect(screen.getByRole("cell", { name: "12" })).toBeTruthy();
     expect(screen.getByText(/"price": 12/)).toBeTruthy();
+  });
+
+  it("selects a hit row with the keyboard", async () => {
+    setHits([
+      { _index: "orders", _id: "1", _source: { price: 12 } },
+      { _index: "orders", _id: "2", _source: { price: 9 } },
+    ]);
+    const user = userEvent.setup();
+    render(<ResponsePane />);
+    await user.click(screen.getByRole("button", { name: "Table" }));
+    const first = document.querySelector<HTMLTableRowElement>(".hits-table tbody tr")!;
+    first.focus();
+    await user.keyboard("{ArrowDown}");
+    expect(document.activeElement?.textContent).toContain("2");
+    expect(screen.getByText(/"price": 9/)).toBeTruthy();
   });
 
   it("downloads the unmodified JSON, including long integers and whitespace", async () => {

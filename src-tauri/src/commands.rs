@@ -84,7 +84,10 @@ pub(crate) async fn save_response(suggested_name: String, body: String) -> Resul
     let Some(path) = path else {
         return Ok(false);
     };
-    std::fs::write(&path, body).map_err(|e| AppError::Save(e.to_string()))?;
+    tauri::async_runtime::spawn_blocking(move || std::fs::write(&path, body))
+        .await
+        .map_err(|e| AppError::Save(e.to_string()))?
+        .map_err(|e| AppError::Save(e.to_string()))?;
     Ok(true)
 }
 

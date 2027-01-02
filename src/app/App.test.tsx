@@ -483,4 +483,17 @@ describe("App", () => {
     expect(useRunStore.getState().blocks).toEqual([]);
     expect(useRunStore.getState().serverErrors).toBeNull();
   });
+
+  it("keeps focus on the tab after arrow-key navigation", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await consoleView();
+    await user.click(screen.getByRole("button", { name: "New tab" }));
+    const second = screen.getByRole("tab", { name: "Untitled 2" });
+    second.focus();
+    await user.keyboard("{ArrowLeft}");
+    const first = screen.getByRole("tab", { name: "Untitled 1" });
+    expect(first.getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(first);
+  });
 });
